@@ -8,7 +8,10 @@
         "BaseLib-windows.zip.signature.json": "BaseLib-windows.zip.signature.json"
       },
       "entry": "BaseLib.json",
-      "modDir": "BaseLib"
+      "modDir": "BaseLib",
+      "handoff": {
+        "waitWhileRunning": "SlayTheSpire2.exe"
+      }
     },
     "spirelens": {
       "kind": "sts2-mod",
@@ -17,7 +20,10 @@
         "SpireLens-windows.zip.signature.json": "SpireLens-windows.zip.signature.json"
       },
       "entry": "SpireLens.json",
-      "modDir": "SpireLens"
+      "modDir": "SpireLens",
+      "handoff": {
+        "waitWhileRunning": "SlayTheSpire2.exe"
+      }
     },
     "spirelens-db": {
       "assets": {

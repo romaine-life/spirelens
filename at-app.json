@@ -29,7 +29,16 @@
       "assets": {
         "spirelens-db-windows-amd64.exe": "spirelens-db.exe"
       },
-      "entry": "spirelens-db.exe"
+      "entry": "spirelens-db.exe",
+      "registers": {
+        "logs": [
+          {
+            "app": "spirelens",
+            "path": "%TEMP%\\spirelens-loader-diag.log"
+          },
+          "%APPDATA%\\SlayTheSpire2\\SpireLens\\spirelens-db.log"
+        ]
+      }
     }
   }
 }

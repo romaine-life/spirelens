@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "apps": {
+    "baselib": {
+      "kind": "sts2-mod",
+      "assets": {
+        "BaseLib-windows.zip": ".",
+        "BaseLib-windows.zip.signature.json": "BaseLib-windows.zip.signature.json"
+      },
+      "entry": "BaseLib.json",
+      "modDir": "BaseLib"
+    },
+    "spirelens": {
+      "kind": "sts2-mod",
+      "assets": {
+        "SpireLens-windows.zip": ".",
+        "SpireLens-windows.zip.signature.json": "SpireLens-windows.zip.signature.json"
+      },
+      "entry": "SpireLens.json",
+      "modDir": "SpireLens"
+    },
+    "spirelens-db": {
+      "assets": {
+        "spirelens-db-windows-amd64.exe": "spirelens-db.exe"
+      },
+      "entry": "spirelens-db.exe"
+    }
+  }
+}

@@ -30,7 +30,7 @@ while the rendered HUD lies. Pixels are the only signal that catches them.
 
 | Concern | Repo | Key paths |
 |---|---|---|
-| Bridge mod build + deploy | `romaine-life/spirelens-mcp` | `build.ps1`, `McpMod*.cs`, `mod_manifest.json` |
+| Bridge mod build + deploy | `romaine-life/spirelens-mcp` | `build.ps1`, `McpMod*.cs`, `mod-manifest.json` |
 | Core mod | `romaine-life/spirelens` | `Core/`, `Loader/`, `SpireLens.csproj` |
 | Third-party utility lib | `Alchyr/BaseLib-StS2` (vendored on host) | host `mods\BaseLib\` only |
 
@@ -165,7 +165,7 @@ lines are caught by its `TryPatchAll` and don't raise the badge.
 - **Bridge build:** `build.ps1 -GameDir "D:\SteamLibrary\steamapps\common\Slay the Spire 2"`
   → `out\SpireLensMcpBridge\SpireLensMcpBridge.dll`. The `.csproj` references the
   game dll at `$(STS2GameDir)/data_sts2_windows_x86_64/sts2.dll`.
-- **Bridge deploy:** copy the built DLL + `mod_manifest.json` →
+- **Bridge deploy:** copy the built DLL + `mod-manifest.json` →
   `mods\SpireLensMcpBridge.json` into the game `mods\` dir. (`prepare-host.ps1
   -InstallMcp` does this per run in the live path.)
 - **Pushing files to the host over SSH:** base64 in ~6000-char chunks via

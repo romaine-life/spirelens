@@ -94,7 +94,7 @@ by itself.
 - **Seeing what happened:** `spirelens-db.log`, beside the database, holds every
   background run's import and backup as timed log lines, appended (see `--log`
   under Commands). It ships to the NAS's log pile as `spirelens-db`, so
-  `log-search --app spirelens-db` finds a run on any PC.
+  `search logs --app spirelens-db` finds a run on any PC.
 - **Turning it off:** set `SPIRELENS_DISABLE_AUTO_IMPORT=1`. It is read at
   each launch.
 

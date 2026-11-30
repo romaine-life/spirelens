@@ -157,7 +157,7 @@ re-read on the next ingest because its fingerprint will have changed.
 - Only one ingest runs at a time (see "Automatic import"). A second one
   prints a line and exits 0.
 - `--log file` appends the command's events to that file as the estate's
-  log line (AHT-204, at-home-tools `docs/app-logs.md`): `ingest started`, a
+  log line (AHT-204, log-ship's `docs/app-logs.md`): `ingest started`, a
   `source ingested` line per source with its counts, `ingest summary`, the
   backup's line (`backup ok`, `backup unreachable`, ...), and `ingest finished`
   or `ingest failed error=...`, each with its time; past 1 MiB the file moves to

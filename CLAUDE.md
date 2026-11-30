@@ -13,9 +13,9 @@ in it are all expected here.
 ## Forgejo workflow
 
 The repository home is `https://forgejo.romaine.life/romaine-life/spirelens`.
-Use `pr-create romaine-life/spirelens --head <branch> --title <title> --body-file <file>`,
-`pr-ready <Forgejo-PR-URL> --local <checkout> --no-auto-merge`, then
-`pr-merge <Forgejo-PR-URL>` after the checks pass. These commands supersede the
+Use `pull-request create romaine-life/spirelens --head <branch> --title <title> --body-file <file>`,
+`pull-request ready <Forgejo-PR-URL> --local <checkout> --no-auto-merge`, then
+`pull-request merge <Forgejo-PR-URL>` after the checks pass. These commands supersede the
 GitHub PR commands in the historical dev-work document. GitHub is a push mirror.
 CI comes from pipeline-templates' suites (`dotnet`, `go` and `release`, set in its
 `fleet.json`): they check PRs, and a merge releases the signed package as the next

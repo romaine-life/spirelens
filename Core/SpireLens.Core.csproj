@@ -87,7 +87,7 @@
 
     <!-- Deploy the Core DLL alongside the Loader's DLL in the mods folder.
          The Loader reads it from there and copies to a temp path for loading.
-         A solution build (the CI suites' checks, ci-check) never deploys. -->
+         A solution build (the CI suites' checks, pull-request check) never deploys. -->
     <Target Name="CopyCoreToModsFolderOnBuild" AfterTargets="PostBuildEvent" Condition="'$(SkipModsDeploy)' != 'true' and '$(BuildingSolutionFile)' != 'true' and Exists('$(Sts2Path)')">
         <Message Text="Copying Core .dll to mods folder." Importance="high" />
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModsPath)SpireLens/" />

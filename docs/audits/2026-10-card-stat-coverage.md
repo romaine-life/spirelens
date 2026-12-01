@@ -8,6 +8,7 @@ The Mock pool holds only `Cards.Mocks` types and was skipped.
 ## How coverage is determined
 
 **Generic attribution (category 1).** Credit goes to whichever card play is resolving, or to the history entry's `CardSource`.
+
 - `Core/RunTracker.cs:3891`: a `DamageReceivedEntry` with `CardSource` goes to `RecordDamageFromCard` (`:36949`, which also books self-damage as `TotalHpLost` at `:36978`). Null-source damage is credited only by the Poison ledger (`:3897`, `TryRecordPoisonTickDamage`) and by Panache (`:3901`).
 - `Core/RunTracker.cs:34818`: `FindCurrentlyResolvingCardPlay`, the attribution window behind every recorder below.
 - `:36097`: `RecordPowerReceived`. Powers applied while the card resolves go to `AppliedEffects`, plus the Buffer and meta-power hooks.
@@ -23,6 +24,7 @@ The Mock pool holds only `Cards.Mocks` types and was skipped.
 - Field inventory: `Core/RunData.cs:423-770` (`CardAggregate`).
 
 **Card-specific stats (category 2).**
+
 - Per-instance fields in `Core/RunData.cs`:
   - Potions `:484`, Jack of All Trades `:499`, Discovery `:514`, Splash `:534`, All For One `:543`, Outbreak `:548`.
   - Armaments `:554`, Drain Power `:562`, Debt `:570`, Normality `:578`, Feed / Brightest Flame max HP `:654-660`.
@@ -36,6 +38,7 @@ The Mock pool holds only `Cards.Mocks` types and was skipped.
 - Pooled power payoff: `Core/MetaPowerRegistry.cs:46-66`, 21 card/power pairs.
 
 **Gap (category 3).** The card's defining effect is one of the following, none of which the paths above observe:
+
 - moving other cards between piles, discarding them, or creating fixed cards/copies;
 - auto-playing other cards, upgrading or transforming them;
 - cost or keyword changes on other cards;
@@ -47,13 +50,14 @@ The Mock pool holds only `Cards.Mocks` types and was skipped.
 ## Counts
 
 Columns:
+
 - **A** = gap that fits an existing pattern
 - **B** = gap that needs new mechanics
 - **P** = payoff only via a Power (flagged for the power audit)
 - **P+** = also listed under A or B
 
 | Pool | A | B | P | (P+) | Generic | Specific | Excluded | Total |
-|---|---|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Ironclad | 18 | 1 | 21 | 0 | 37 | 13 | 0 | 90 |
 | Silent | 27 | 2 | 29 | 3 | 31 | 2 | 0 | 91 |
 | Defect | 22 | 2 | 21 | 1 | 18 | 28 | 0 | 91 |
@@ -122,6 +126,7 @@ Several A-gaps share one root cause. One generic causer-side recorder, modeled o
 ## Typical file pattern for a card-specific stat
 
 Examples: b3091bb (Discovery offered counters), abd7399 (Panache damage). They touch the same files:
+
 - `Core/Patches/<Card>StatsPatch.cs`: owner-specific Harmony prefix/postfix, guarded by "this card is resolving".
 - `Core/RunTracker.cs`:
   - a `Record<Card>...` recorder, plus a `...ForTest` seam;
@@ -139,9 +144,10 @@ Examples: b3091bb (Discovery offered counters), abd7399 (Panache damage). They t
 
 ## Ironclad (90 cards checked)
 
-### (A) Gaps that fit an existing pattern
+### Ironclad: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.ANGER | Ironclad | Adds a clone of itself to discard each play; creating card gets nothing | clones created; clone later plays | `Anger.OnPlay` → `CardPileCmd.AddGeneratedCardToCombat(CreateClone(), PileType.Discard)` while resolving | Souls (`SoulsAdded*`) + RandomCardGeneration "generated cards later played" |
 | CARD.OUTRAGE | Ironclad | MP-only: adds clones of itself to each living teammate's discard; not credited | clones given to teammates; clone later plays | `Outrage.OnPlay` → `CreateCloneForPlayer` + `CardPileCmd.AddGeneratedCardToCombat(..., PileType.Discard)` while resolving | Souls / RandomCardGeneration utilization |
 | CARD.ASHEN_STRIKE | Ironclad | Defining bonus (+3/+4 per card in exhaust pile) not split from base damage | bonus damage from exhaust-pile scaling; avg exhaust pile size at play | `AshenStrike.OnPlay` prefix: read `CalculatedDamageVar` multiplier (`PileType.Exhaust` count) | Unleash `TotalOstyHpAttackBonus`; Supermassive context counter |
@@ -161,14 +167,16 @@ Examples: b3091bb (Discovery offered counters), abd7399 (Panache damage). They t
 | CARD.NOT_YET | Ironclad | Heals 10/13; cards have no heal fields | healing attempted / restored / lost (overheal) | `NotYet.OnPlay` → `CreatureCmd.Heal` while resolving | ADR 0002 relic healing fields (Burning Blood) |
 | CARD.DEMONIC_SHIELD | Ironclad | MP-only: block given to a teammate is dropped (block ledger returns early for non-tracked player receivers); self-HP loss covered | block given to ally | `DemonicShield.OnPlay` → `CreatureCmd.GainBlock(cardPlay.Target, ...)` while resolving | generic `TotalBlockGained` ledger (extend receiver filter) |
 
-### (B) Gaps needing new mechanics
+### Ironclad: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.PRIMAL_FORCE | Ironclad | Transforms every Attack in hand into Giant Rock (upgraded if card upgraded); transform untracked, Giant Rock payoff not linked back | attacks transformed; Giant Rocks later played / their damage | `PrimalForce.OnPlay` → `CardCmd.Transform(item, GiantRock)` while resolving | none (transform); partial: RandomCardGeneration utilization |
 
-### (P) Payoff via power (flag for power audit)
+### Ironclad: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CARD.BARRICADE | Ironclad | POWER.BARRICADE_POWER | block retention across turns |
 | CARD.BLAZE | Ironclad | POWER.STRENGTH_POWER | MP-only; Strength to an ally |
 | CARD.BRAND | Ironclad | POWER.STRENGTH_POWER | self-HP loss + chosen exhaust are generic; Strength payoff not |
@@ -191,17 +199,18 @@ Examples: b3091bb (Discovery offered counters), abd7399 (Panache damage). They t
 | CARD.STONE_ARMOR | Ironclad | POWER.PLATING_POWER | recurring block |
 | CARD.TANK | Ironclad | POWER.TANK_POWER, POWER.GUARDED_POWER | MP-only; damage taken/redirect multipliers, applies Guarded to allies |
 
-### Covered / excluded
+### Ironclad: Covered / excluded
+
 - Generic (1): CARD.BASH, CARD.BATTLE_TRANCE, CARD.BLOOD_WALL, CARD.BLOODLETTING, CARD.BLUDGEON, CARD.BODY_SLAM (damage is entirely the block scaling, total captured), CARD.BREAK, CARD.BREAKTHROUGH, CARD.BURNING_PACT, CARD.CINDER, CARD.CONFLAGRATION, CARD.DEFEND_IRONCLAD, CARD.EXPECT_A_FIGHT (block total captured), CARD.FIEND_FIRE, CARD.FORGOTTEN_RITUAL, CARD.HEMOKINESIS, CARD.IMPERVIOUS, CARD.IRON_WAVE, CARD.MANGLE (ManglePower = temporary enemy Strength loss, debuff-only payoff), CARD.MIDNIGHT (self cost reduction visible via energy spent), CARD.MOLTEN_FIST, CARD.OFFERING, CARD.PACTS_END, CARD.PILLAGE, CARD.POMMEL_STRIKE, CARD.SECOND_WIND, CARD.SHRUG_IT_OFF, CARD.STOMP (self cost reduction visible via energy spent), CARD.STRIKE_IRONCLAD, CARD.SWORD_BOOMERANG, CARD.TAUNT, CARD.THUNDERCLAP, CARD.TREMBLE, CARD.TRUE_GRIT, CARD.TWIN_STRIKE, CARD.UPPERCUT, CARD.WHIRLWIND
 - Card-specific (2): CARD.AGGRESSION (MetaPowerRegistry returned/upgraded), CARD.ARMAMENTS (cards upgraded), CARD.DARK_EMBRACE (meta-power cards drawn), CARD.FEED (max HP gained), CARD.FEEL_NO_PAIN (meta-power block), CARD.INFERNAL_BLADE (RandomCardGeneration), CARD.JUGGLING (meta-power attacks copied), CARD.RUPTURE (meta-power strength gained), CARD.STAMPEDE (meta-power attacks auto-played), CARD.STOKE (RandomCardGeneration; hand exhaust generic), CARD.UNMOVABLE (meta-power extra block), CARD.UNRELENTING (FreeAttackPower charges), CARD.VICIOUS (meta-power)
 - Excluded: none
 
-
 ## Silent (91 cards checked)
 
-### (A) Gaps that fit an existing pattern
+### Silent: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.ACROBATICS | Silent | draw is generic; the chosen discard of another card is not credited | cards actually discarded; Sly cards triggered by that discard | `Acrobatics.OnPlay` → `CardSelectCmd.FromHandForDiscard` + `CardCmd.Discard(choiceContext, card)` guarded by "Acrobatics is resolving" | All For One (`RecordCardChangedPiles` while resolving) |
 | CARD.BLADE_OF_INK | Silent | creates N Shivs and enchants each with Inky; creator gets nothing (Shiv data pools on Shiv meta-card) | Shivs created; Inky enchants applied; later plays of those Shivs | `BladeOfInk.OnPlay` → `Shiv.CreateInHand(owner, count, ...)` (→ `CardPileCmd.AddGeneratedCardsToCombat`) + `CardCmd.Enchant<Inky>` while resolving | Souls (`SoulsAddedToHand`) + RandomCardGeneration later-played utilization |
 | CARD.BLADE_DANCE | Silent | Shiv creator; creating card gets nothing | Shivs created; later plays / damage of those Shivs | `BladeDance.OnPlay` loop → `Shiv.CreateInHand(owner, combatState)` while resolving | Souls + RandomCardGeneration utilization |
@@ -230,15 +239,17 @@ Examples: b3091bb (Discovery offered counters), abd7399 (Panache damage). They t
 | CARD.SURVIVOR | Silent | block generic; chosen discard not credited | cards actually discarded; Sly cards triggered | `Survivor.OnPlay` → `CardSelectCmd.FromHandForDiscard` + `CardCmd.Discard` while resolving | All For One (`RecordCardChangedPiles`) |
 | CARD.UP_MY_SLEEVE | Silent | Shiv creator (self cost reduction `EnergyCost.AddThisCombat(-1)` already visible via energy spent) | Shivs created; later plays of those Shivs | `UpMySleeve.OnPlay` → `Shiv.CreateInHand` loop while resolving | Souls + RandomCardGeneration utilization |
 
-### (B) Gaps needing new mechanics
+### Silent: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.EXPOSE | Silent | strips all enemy Block and removes Artifact before Vulnerable (enemy-state manipulation, not a power application) | enemy Block stripped; Artifact stacks removed | `Expose.OnPlay` → `CreatureCmd.LoseBlock(choiceContext, target, target.Block, owner)` + `PowerCmd.Remove<ArtifactPower>` while resolving | none |
 | CARD.THE_HUNT | Silent | if the hit is a fatal kill, adds an extra card reward (kill counted, reward not) | fatal kills that granted a reward; extra card rewards added | `TheHunt.OnPlay` → `CombatRoom.AddExtraReward(owner, new CardReward(...))` while resolving (TheHuntPower application already generic) | none |
 
-### (P) Payoff via power (flag for power audit)
+### Silent: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CARD.ABRASIVE | Silent | POWER.DEXTERITY_POWER, POWER.THORNS_POWER | Dex + Thorns retaliation damage (cardSource null); Sly |
 | CARD.ACCELERANT | Silent | POWER.ACCELERANT_POWER | extra Poison triggers |
 | CARD.ACCURACY | Silent | POWER.ACCURACY_POWER | `ModifyDamageAdditive` bonus on Shivs (pools on Shiv) |
@@ -272,17 +283,18 @@ Examples: b3091bb (Discovery offered counters), abd7399 (Panache damage). They t
 | CARD.WELL_LAID_PLANS | Silent | POWER.WELL_LAID_PLANS_POWER | `ShouldFlush` retains cards |
 | CARD.WRAITH_FORM | Silent | POWER.INTANGIBLE_POWER, POWER.WRAITH_FORM_POWER | Intangible prevention + Dex loss per turn |
 
-### Covered / excluded
+### Silent: Covered / excluded
+
 - Generic (1): CARD.ADRENALINE, CARD.ASSASSINATE, CARD.BACKFLIP, CARD.BACKSTAB, CARD.BOUNCING_FLASK, CARD.BUBBLE_BUBBLE, CARD.DAGGER_SPRAY, CARD.DASH, CARD.DEADLY_POISON, CARD.DEFEND_SILENT, CARD.DEFLECT, CARD.ESCAPE_PLAN, CARD.FLICK_FLACK, CARD.GRAND_FINALE, CARD.HAZE, CARD.LEG_SWEEP, CARD.MALAISE, CARD.NEUTRALIZE, CARD.PIERCING_WAIL, CARD.PINPOINT, CARD.POISONED_STAB, CARD.REFLEX, CARD.RICOCHET, CARD.SKEWER, CARD.SLICE, CARD.SNAKEBITE, CARD.STRIKE_SILENT, CARD.SUCKER_PUNCH, CARD.SUPPRESS, CARD.TACTICIAN, CARD.UNTOUCHABLE
 - Card-specific (2): CARD.OUTBREAK (extra poison-trigger damage via `PoisonPower.Trigger` while resolving), CARD.POUNCE (FreeSkillPower charges granted/used/energy saved)
 - Excluded: none
 
-
 ## Defect (91 cards checked)
 
-### (A) Gaps that fit an existing pattern
+### Defect: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.ADAPTIVE_STRIKE | Defect | Adds a 0-cost clone (CreateClone + EnergyCost.SetThisCombat(0)) to discard; creator gets nothing, clone's later damage sits on the clone instance | clones created; clone plays later; clone damage dealt | AdaptiveStrike.OnPlay wrap / CardPileCmd.AddGeneratedCardToCombat while this card resolves | Souls (SoulsAdded* at final pile) + RandomCardGeneration "generated cards later played" |
 | CARD.BOOST_AWAY | Defect | Creates a Dazed in discard (status fuel for Flak Cannon/Compact/Rocket Punch/Smokestack), not credited | status cards created | CardPileCmd.AddGeneratedCardToCombat(Dazed, Discard) while resolving | Souls (fixed token creation) |
 | CARD.FIGHT_THROUGH | Defect | Creates 2 Wounds in discard, not credited (block covered) | status cards created | CardPileCmd.AddGeneratedCardToCombat(Wound, Discard) while resolving | Souls (fixed token creation) |
@@ -306,15 +318,17 @@ Examples: b3091bb (Discovery offered counters), abd7399 (Panache damage). They t
 | CARD.TESLA_COIL | Defect | Triggers Passive of every Lightning orb (x2 upgraded) at target; that damage credited to channeler | passives triggered; passive damage produced | OrbCmd.Passive(choiceContext, lightningOrb, cardPlay.Target) while resolving | CardOrbAggregate passive rows - trigger-side credit |
 | CARD.DARKNESS | Defect | Channel already tracked (in registry), but forced Passive on ALL Dark orbs (x2 upgraded) is credited to each orb's channeler | forced passive triggers; evoke value added | OrbCmd.Passive(choiceContext, darknessOrb, null) while resolving | CardOrbAggregate passive rows - trigger-side credit |
 
-### (B) Gaps needing new mechanics
+### Defect: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.CAPACITOR | Defect | Adds orb slots; no slot ledger (benefit = orbs held instead of auto-evoked) | slots actually added; orbs channeled into extra slots | OrbCmd.AddSlots while resolving | none |
 | CARD.MODDED | Defect | Adds 1 orb slot (draw covered; self cost +1 via EnergyCost.AddThisCombat already visible in energy spent) | slots actually added | OrbCmd.AddSlots while resolving | none |
 
-### (P) Payoff via power (flag for power audit)
+### Defect: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CARD.BIASED_COGNITION | Defect | POWER.FOCUS_POWER, POWER.BIASED_COGNITION_POWER | Focus self-buff; Biased Cognition focus decay |
 | CARD.BULK_UP | Defect | POWER.STRENGTH_POWER, POWER.DEXTERITY_POWER | Str/Dex self-buff; also OrbCmd.RemoveSlots (slot cost not shown) |
 | CARD.CHARGE_BATTERY | Defect | POWER.ENERGY_NEXT_TURN_POWER | next-turn energy (block covered) |
@@ -338,19 +352,20 @@ Examples: b3091bb (Discovery offered counters), abd7399 (Panache damage). They t
 | CARD.THUNDER | Defect | POWER.THUNDER_POWER | damage on AfterOrbEvoked (null cardSource) |
 | CARD.SYNTHESIS | Defect | POWER.FREE_POWER_POWER | also in (A): free Power charge |
 
-### Covered / excluded
+### Defect: Covered / excluded
+
 - Generic (1): CARD.BARRAGE, CARD.BEAM_CELL, CARD.BOOT_SEQUENCE, CARD.COMPILE_DRIVER, CARD.DEFEND_DEFECT, CARD.DOUBLE_ENERGY, CARD.FLAK_CANNON, CARD.FTL, CARD.GO_FOR_THE_EYES, CARD.HELIX_DRILL, CARD.HYPERBEAM (HYPERBEAM_FOCUS_DOWN_POWER is a drawback; application only), CARD.LEAP, CARD.MOMENTUM_STRIKE, CARD.SKIM, CARD.STRIKE_DEFECT, CARD.SUNDER (kill energy observed while resolving), CARD.SUPERCRITICAL, CARD.SWEEPING_BEAM
 - Card-specific (2): CARD.ALL_FOR_ONE (zero-cost cards returned), CARD.BALL_LIGHTNING (orb registry), CARD.BUFFER (meta-power BUFFER), CARD.CHAOS (orb registry, all orb types), CARD.CHILL (orb registry), CARD.COLD_SNAP (orb registry), CARD.CONSUMING_SHADOW (orb registry + meta-power), CARD.COOLHEADED (orb registry; draw generic), CARD.CREATIVE_AI (meta-power + random-generation power), CARD.FUSION (orb registry), CARD.GLACIER (orb registry), CARD.GLASSWORK (orb registry), CARD.HIBERNATE (orb registry; HIBERNATE_POWER payoff not credited), CARD.ICE_LANCE (orb registry), CARD.IGNITION (orb registry; channels to ally, credited via resolving card), CARD.LIGHTNING_ROD (registry recurring power), CARD.METEOR_STRIKE (orb registry), CARD.NULL (orb registry), CARD.RAINBOW (orb registry), CARD.REFRACT (orb registry), CARD.SHADOW_SHIELD (orb registry), CARD.SPINNER (orb registry + recurring power + meta-power), CARD.STORM (registry recurring power + meta-power), CARD.TEMPEST (orb registry), CARD.TRASH_TO_TREASURE (registry recurring power + meta-power), CARD.VOLTAIC (orb registry), CARD.WHITE_NOISE (random generation), CARD.ZAP (orb registry)
 - Excluded: none
-
 
 ## Necrobinder (91 cards checked)
 
 Osty check (Core/RunTracker.cs): card Osty summons credit via `RecordOstySummoned` (OstyCmdSummonPatch -> TimesOstySummoned / TotalOstyHpSummoned); non-card summons (powers like SummonNextTurnPower, SicEmPower, DevourLifePower) go to `RecordNonCardOstySummon`, which only feeds run MetaStats and the two Phylactery relics, never a card or power aggregate. Osty attacks built with `DamageCmd.Attack(...).FromOsty(osty, this, cardPlay)` carry CardSource, so they are card damage. Only Unleash has a bonus split (`RecordUnleashOstyHpAttackBonus`). Doom deaths (`DoomPower.DoomKill` -> `CreatureCmd.Kill`) are not damage and are credited only to Book Repair Knife (`RecordBookRepairKnifeTrigger`). `PowerCmd.ModifyAmount` also writes `History.PowerReceived`, so Misery's debuff spread already shows up in AppliedEffects.
 
-### (A) Gaps that fit an existing pattern
+### Necrobinder: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.DEATHS_DOOR | Necrobinder | Extra block gains when Doom was applied this turn (defining condition) are mixed into total block | times Doom condition met; bonus block from the condition | `DeathsDoor.OnPlay` (read `WasDoomAppliedThisTurn` in prefix; count extra `CreatureCmd.GainBlock` calls while resolving) | Unleash `TotalOstyHpAttackBonus` (bonus split) |
 | CARD.DREDGE | Necrobinder | Picks up to 3 cards from discard into hand; the move isn't credited | cards returned discard->hand | `CardPileCmd.Add(IEnumerable, PileType.Hand)` while Dredge is resolving (after `CardSelectCmd.FromCombatPile`) | All For One `RecordCardChangedPiles` |
 | CARD.EIDOLON | Necrobinder | Auto-plays every playable Ethereal card in the exhaust pile; the autoplays aren't credited to Eidolon | cards auto-played from exhaust; damage/block from those plays | `Eidolon.OnPlay` loop of `CardCmd.AutoPlay` (arm a callback-wide context like Stampede) | Stampede (StampedePowerStatsPatch, attacks auto-played) |
@@ -366,17 +381,19 @@ Osty check (Core/RunTracker.cs): card Osty summons credit via `RecordOstySummone
 | CARD.THE_SCYTHE | Necrobinder | Each play permanently adds +5 damage (SavedProperty `IncreasedDamage`, also on DeckVersion); growth isn't shown | accumulated damage growth; bonus damage above base 13 | `TheScythe.OnPlay` / `BuffFromPlay` (read `IncreasedDamage` before/after) | Unleash bonus split + Death March context counter |
 | CARD.UNDEATH | Necrobinder | Adds a clone of itself to discard; the creation and later plays of clones aren't credited | clones created; clone plays later | `CardPileCmd.AddGeneratedCardToCombat(CreateClone(), PileType.Discard)` while Undeath is resolving | Souls `SoulsAdded*` + RandomCardGeneration "generated cards later played" |
 
-### (B) Gaps needing new mechanics
+### Necrobinder: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.SCULPTING_STRIKE | Necrobinder | Gives Ethereal to a chosen card in hand; applying a keyword to another card isn't tracked | cards made Ethereal; later plays of those cards | `CardCmd.ApplyKeyword(card, CardKeyword.Ethereal)` while Sculpting Strike is resolving | none (closest: Drain Power upgraded-card payoff) |
 | CARD.SEANCE | Necrobinder | Transforms chosen draw-pile cards into Souls (`CardCmd.TransformTo<Soul>`), not via AddGeneratedCards, so SoulsAdded likely misses them | cards transformed into Souls; transformed Souls later played | `CardCmd.TransformTo<Soul>` while Seance is resolving | none (transform; Entropy meta-power transforms is the nearest) |
 | CARD.SNAP | Necrobinder | Gives Retain to a chosen card in hand; retaining other cards isn't tracked | cards given Retain; turns those cards were actually retained | `CardCmd.ApplyKeyword(card, CardKeyword.Retain)` while Snap is resolving | none |
 | CARD.TRANSFIGURE | Necrobinder | Gives a hand card +1 replay (`BaseReplayCount++`) and +1 cost this combat; cost change on another card plus a granted replay | cards transfigured; extra plays from granted replays; extra energy paid | `Transfigure.OnPlay` after `CardSelectCmd.FromHand` (direct field writes, no command); payoff via `Hook.ModifyCardPlayCount` | partial: ReplayExtraPlay reasons |
 
-### (P) Payoff via power (flag for power audit)
+### Necrobinder: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CARD.BLIGHT_STRIKE | Necrobinder | POWER.DOOM_POWER | Doom equal to damage dealt; Doom deaths not credited |
 | CARD.CACOPHONY | Necrobinder | POWER.CACOPHONY_POWER | `AfterCardDrawn` -> `CreatureCmd.Damage` with no card source |
 | CARD.CALCIFY | Necrobinder | POWER.CALCIFY_POWER | `ModifyDamageAdditive` bonus (Osty damage) not split |
@@ -407,19 +424,20 @@ Osty check (Core/RunTracker.cs): card Osty summons credit via `RecordOstySummone
 | CARD.UNDERWORLD | Necrobinder | POWER.UNDERWORLD_POWER, POWER.DOOM_POWER | `AfterDamageGiven` applies Doom = damage this turn |
 | CARD.VEILPIERCER | Necrobinder | POWER.VEILPIERCER_POWER | `TryModifyEnergyCostInCombatLate` discount on next card (damage covered) |
 
-### Covered / excluded
+### Necrobinder: Covered / excluded
+
 - Generic (1): CARD.AFTERLIFE, CARD.BANSHEES_CRY (own cost reduction visible as energy spent), CARD.BODYGUARD, CARD.BONE_SHARDS, CARD.BORROWED_TIME (energy gain; BorrowedTimePower is a self-cost drawback), CARD.BURY, CARD.CAPTURE_SPIRIT (`CreatureCmd.Damage` overload with cardSource + Souls), CARD.CLEANSE (summon + other-card exhaust), CARD.DEBILITATE (enemy debuff that amplifies Weak/Vulnerable), CARD.DEFEND_NECROBINDER, CARD.DEFILE, CARD.DEFY, CARD.DIRGE (X summons + Souls), CARD.ENFEEBLING_TOUCH (temporary enemy Strength loss), CARD.ERADICATE, CARD.FEAR, CARD.FETCH, CARD.FLATTEN (own cost-to-0 visible as energy spent), CARD.GLIMPSE_BEYOND, CARD.GRAVE_WARDEN, CARD.HIGH_FIVE, CARD.LEGION_OF_BONE, CARD.MELANCHOLY (own cost reduction visible), CARD.MISERY (debuff spread via Apply/ModifyAmount both write PowerReceived), CARD.NEUROSURGE (energy + draw; NeurosurgePower is a self-Doom drawback), CARD.PARSE, CARD.POKE, CARD.PULL_AGGRO, CARD.PUTREFY, CARD.REANIMATE, CARD.REAP, CARD.REAVE, CARD.SACRIFICE (block from Osty Max HP), CARD.SEVERANCE, CARD.SHARED_FATE, CARD.SOW, CARD.STRIKE_NECROBINDER, CARD.TIMES_UP (all of its damage comes from target Doom, so the total is the payoff), CARD.WISP
 - Card-specific (2): CARD.CALL_OF_THE_VOID (meta-power family), CARD.DANSE_MACABRE (meta-power outcomes), CARD.DEATH_MARCH (cards-drawn-this-turn context), CARD.DRAIN_POWER (cards upgraded + later plays), CARD.PULL_FROM_BELOW (ethereal-played context), CARD.UNLEASH (Osty-HP bonus damage split)
 - Excluded: none
-
 
 ## Regent (91 cards checked)
 
 Verified in Core/RunTracker.cs: Forge is credited per card via `RecordForgeGranted` (from `HookAfterForgePatch` on `Hook.AfterForge`, only when `source is CardModel`, so forge from a power such as FurnacePower/HammerTimePower is not credited to the card). Stars generated (`TotalStarsGenerated`, owner-guarded, resolving play) and stars spent (`TotalStarsSpent`) are generic. Sovereign Blade is a pooled deck-view meta-card (`RecordSovereignBladeGenerated`/`RecordSovereignBladeForged`, event `sovereign_blade_forged`). Energy/stars recorders reject gains whose target player is not the source card's owner, so ally-targeted gains are dropped.
 
-### (A) Gaps that fit an existing pattern
+### Regent: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.BEGONE | Regent | Transforms a chosen hand card into Minion Strike; transform not credited | cards actually transformed; later plays of the Minion Strikes it made | `Begone.OnPlay` → `CardCmd.Transform` while Begone resolves | Entropy transforms (EntropyPowerStatsPatch arm/disarm window) |
 | CARD.GUARDS | Regent | Transforms any number of hand cards into Minion Sacrifice; not credited | cards actually transformed; later plays of the Minion Sacrifices | `Guards.OnPlay` → `CardCmd.Transform` while Guards resolves | Entropy transforms |
 | CARD.CHARGE | Regent | Transforms up to 2 draw-pile cards into Minion Dive Bomb; not credited | cards actually transformed; later plays of the Dive Bombs | `Charge.OnPlay` → `CardCmd.TransformTo<MinionDiveBomb>` while resolving | Entropy transforms |
@@ -441,14 +459,16 @@ Verified in Core/RunTracker.cs: Forge is credited per card via `RecordForgeGrant
 | CARD.LUNAR_BLAST | Regent | Hits = skills played this turn (base 0); no context for hits per play | skills-this-turn at play (avg hits) | `LunarBlast.OnPlay` (CalculatedHits) | Death March / Make It So skills-this-turn context |
 | CARD.RADIATE | Regent | Hits = stars gained this turn (base 0); no context for hits per play | stars-gained-this-turn at play (avg hits) | `Radiate.OnPlay` (CalculatedHits over StarsModifiedEntry) | Death March context counter |
 
-### (B) Gaps needing new mechanics
+### Regent: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.CONSTELLATION | Regent | (Multiplayer) draw 1 + energy 1 + block 9 go to an ally; owner guards in RecordEnergyGained etc. drop cross-player gains | energy given to ally; cards ally drew; block given to ally | `Constellation.OnPlay` (CardPileCmd.Draw / PlayerCmd.GainEnergy / CreatureCmd.GainBlock on target player) | none (cross-player attribution) |
 
-### (P) Payoff via power (flag for power audit)
+### Regent: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CARD.ARSENAL | Regent | POWER.ARSENAL_POWER | Strength per card generated (AfterCardGeneratedForCombat) |
 | CARD.BLACK_HOLE | Regent | POWER.BLACK_HOLE_POWER | AoE unpowered damage on stars gained / card played (CreatureCmd.Damage, no CardSource) |
 | CARD.CHILD_OF_THE_STARS | Regent | POWER.CHILD_OF_THE_STARS_POWER | Block per star spent (AfterStarsSpent) |
@@ -483,17 +503,18 @@ Verified in Core/RunTracker.cs: Forge is credited per card via `RecordForgeGrant
 | CARD.TYRANNY | Regent | POWER.TYRANNY_POWER | Extra hand draw + exhaust-from-hand each turn |
 | CARD.VOID_FORM | Regent | POWER.VOID_FORM_POWER | Energy/star cost reductions; card also ends the turn (PlayerCmd.EndTurn) |
 
-### Covered / excluded
+### Regent: Covered / excluded
+
 - Generic (1): CARD.ALIGNMENT, CARD.ASTRAL_PULSE, CARD.BEAT_INTO_SHAPE, CARD.BIG_BANG, CARD.BULWARK, CARD.CELESTIAL_MIGHT, CARD.CLOAK_OF_STARS, CARD.COMET, CARD.CRESCENT_SPEAR, CARD.CRUSH_UNDER, CARD.DEFEND_REGENT, CARD.DEVASTATE, CARD.DYING_STAR, CARD.FALLING_STAR, CARD.GAMMA_BLAST, CARD.GATHER_LIGHT, CARD.KINGLY_KICK, CARD.KNOCKOUT_BLOW, CARD.KNOW_THY_PLACE, CARD.METEOR_SHOWER, CARD.PROPHESIZE, CARD.ROYAL_GAMBLE, CARD.SEVEN_STARS, CARD.SOLAR_STRIKE, CARD.SPOILS_OF_BATTLE, CARD.STARDUST, CARD.STRIKE_REGENT, CARD.THE_SMITH, CARD.VENERATE, CARD.WROUGHT_IN_WAR
 - Card-specific (2): CARD.BUNDLE_OF_JOY (random generation registry), CARD.LARGESSE (random generation registry), CARD.MANIFEST_AUTHORITY (random generation registry; block generic), CARD.QUASAR (random generation registry, choose-a-card), CARD.MAKE_IT_SO (times summoned to hand + skills-this-turn), CARD.SUPERMASSIVE (cards created this combat context), CARD.SPECTRUM_SHIFT (MetaPowerRegistry + random generation via SpectrumShiftPower)
 - Excluded: none
 
-
 ## Colorless (65 cards checked)
 
-### (A) Gaps that fit an existing pattern
+### Colorless: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.ANOINTED | Colorless | Moves random Rare cards draw→hand (up to hand space); the move is not credited | rare cards pulled to hand; later plays of pulled cards | Anointed.OnPlay → CardPileCmd.Add(cards, PileType.Hand) while resolving (RecordCardChangedPiles) | All For One |
 | CARD.BEAT_DOWN | Colorless | Auto-plays N random Attacks from discard; autoplays (and their damage) credit the played cards, not Beat Down | attacks auto-played; damage dealt by auto-played attacks | CardCmd.AutoPlay guarded by BeatDown.OnPlay resolving (sum DamageReceivedEntry of the autoplays) | Stampede (attacks auto-played, MetaPowerRegistry) |
 | CARD.CATASTROPHE | Colorless | Auto-plays N random cards from draw pile; nothing credited to Catastrophe | cards auto-played (by type); damage/block from auto-played cards | CardCmd.AutoPlay guarded by Catastrophe.OnPlay resolving | Stampede (attacks auto-played) |
@@ -511,14 +532,16 @@ Verified in Core/RunTracker.cs: Forge is credited per card via `RecordForgeGrant
 | CARD.SEEKER_STRIKE | Colorless | After damage, choose 1 of 3 random draw-pile cards → hand; damage covered, tutor not | cards fetched to hand; offered/picked | CardSelectCmd.FromCombatPile + CardPileCmd.Add(…, PileType.Hand) while SeekerStrike.OnPlay resolves | All For One / Discovery (offered/picked) |
 | CARD.THINKING_AHEAD | Colorless | Draw covered; putting a hand card on top of draw is credited to the moved card, not Thinking Ahead | cards put on top of draw | CardSelectCmd.FromHand + CardPileCmd.Add(…, PileType.Draw, CardPilePosition.Top) while ThinkingAhead.OnPlay resolves | All For One (RecordCardChangedPiles) |
 
-### (B) Gaps needing new mechanics
+### Colorless: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.THE_BALL | Colorless | +Increase damage per play persists on the instance, and the card is passed to a random teammate's draw pile (cross-player instance transfer) | times passed to teammate; bonus damage from prior plays | TheBall.GetResultLocationForCardPlay postfix (player change); TheBall.OnPlay prefix (DamageVar base vs. ExtraDamageFromPlays) | none (cross-player card ledger) |
 
-### (P) Payoff via power (flag for power audit)
+### Colorless: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CARD.AUTOMATION | Colorless | POWER.AUTOMATION_POWER | Energy every 10 cards drawn (AutomationPower.AfterCardDrawn → PlayerCmd.GainEnergy) |
 | CARD.BEACON_OF_HOPE | Colorless | POWER.BEACON_OF_HOPE_POWER | Shares 50% of own block gained to teammates (AfterBlockGained) |
 | CARD.COORDINATE | Colorless | POWER.COORDINATE_POWER | Temporary Strength to an ally (TemporaryStrengthPower) |
@@ -537,32 +560,35 @@ Verified in Core/RunTracker.cs: Forge is credited per card via `RecordForgeGrant
 | CARD.TAG_TEAM | Colorless | POWER.TAG_TEAM_POWER | Damage covered; next card played on target gets an extra play (ModifyCardPlayCount), not credited to Tag Team |
 | CARD.THE_BOMB | Colorless | POWER.THE_BOMB_POWER | Delayed 40 AoE damage after N turns (BeforeSideTurnEnd → CreatureCmd.Damage) |
 
-### Covered / excluded
+### Colorless: Covered / excluded
+
 - Generic (1): CARD.DARK_SHACKLES, CARD.DRAMATIC_ENTRANCE, CARD.FINESSE, CARD.FISTICUFFS, CARD.FLASH_OF_STEEL, CARD.GOLD_AXE, CARD.HUDDLE_UP, CARD.IMPATIENCE, CARD.KNOCKDOWN, CARD.MASTER_OF_STRATEGY, CARD.MIMIC, CARD.MIND_BLAST, CARD.OMNISLICE, CARD.PANIC_BUTTON, CARD.PRODUCTION, CARD.PURITY, CARD.RESTLESSNESS, CARD.SCRAWL, CARD.SHOCKWAVE, CARD.THE_GAMBIT, CARD.ULTIMATE_DEFEND, CARD.ULTIMATE_STRIKE, CARD.VOLLEY
 - Card-specific (2): CARD.ALCHEMIZE (potions procured), CARD.CALAMITY (meta-power + random generation), CARD.DISCOVERY (offered/picked + discount), CARD.ENTROPY (meta-power transforms), CARD.JACK_OF_ALL_TRADES (random generation), CARD.JACKPOT (random generation), CARD.PANACHE (meta-power damage), CARD.SPLASH (offered/picked + discount)
 - Excluded: none
 
-
 ## Event (28 cards checked)
 
-### (A) Gaps that fit an existing pattern
+### Event: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.APOTHEOSIS | Event | Upgrades every upgradable card in combat; upgrades not counted | cards actually upgraded; later plays of upgraded cards | `Apotheosis.OnPlay` loop -> `CardCmd.Upgrade` / `CardModel.UpgradeInternal` while Apotheosis resolving | Armaments / Drain Power |
 | CARD.DUAL_WIELD | Event | Creates N clones of a chosen Attack/Power in hand (`selection.CreateClone()` + `CardPileCmd.AddGeneratedCardToCombat`); creation & copy usage untracked | copies created; copies later played (+ damage of copies) | `DualWield.OnPlay` (`CardSelectCmd.FromHand` result + `CardPileCmd.AddGeneratedCardToCombat` while resolving) | Souls `SoulsAddedToHand` + RandomCardGeneration "generated later played" |
 | CARD.MAUL | Event | Each play permanently buffs damage of all Mauls (`BuffFromMaulPlay`, `ExtraDamageFromMaulPlays`); bonus part of damage not split | bonus damage from prior Maul plays; current bonus (context) | `Maul.OnPlay` (read `ExtraDamageFromMaulPlays` before attack) / `Maul.BuffFromMaulPlay` | Unleash `TotalOstyHpAttackBonus` |
 | CARD.NEOWS_FURY | Event | Returns up to 2 chosen cards discard -> hand (`CardSelectCmd.FromCombatPile` + `CardPileCmd.Add(..., PileType.Hand)`) | cards returned to hand; later plays of returned cards | `NeowsFury.OnPlay` / `CardPileCmd.Add` while resolving (RecordCardChangedPiles) | All For One |
 | CARD.WISH | Event | Tutors a chosen card draw pile -> hand (`CardSelectCmd.FromCombatPile` on Draw + `CardPileCmd.Add`) | cards tutored; tutored card later played | `Wish.OnPlay` / `CardPileCmd.Add` while resolving (RecordCardChangedPiles draw->hand) | All For One |
 
-### (B) Gaps needing new mechanics
+### Event: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.ENLIGHTENMENT | Event | Sets cost of every card in hand to 1 (turn / combat when upgraded) via `EnergyCost.SetThisTurnOrUntilPlayed` / `SetThisCombat(1, reduceOnly:true)`; cost changes on other cards untracked | cards discounted; energy actually saved on later plays | `Enlightenment.OnPlay` (snapshot hand costs before/after) + later play energy delta | none (closest: Discovery `EnergyDiscountTotal`) |
 | CARD.WHISTLE | Event | Stuns target (`CreatureCmd.Stun(cardPlay.Target)`); enemy-intent cancellation not a power | enemies stunned; stunned intents skipped | `Whistle.OnPlay` / `CreatureCmd.Stun` while resolving | none (enemy-state) |
 
-### (P) Payoff via power (flag for power audit)
+### Event: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CARD.APPARITION | Event | POWER.INTANGIBLE_POWER | self Intangible; damage prevented uncredited |
 | CARD.CALTROPS | Event | POWER.THORNS_POWER | Thorns retaliation damage has null card source |
 | CARD.FEEDING_FRENZY | Event | POWER.FEEDING_FRENZY_POWER | temporary Strength (5/7); extra damage uncredited |
@@ -571,53 +597,62 @@ Verified in Core/RunTracker.cs: Forge is credited per card via `RecordForgeGrant
 | CARD.RELAX | Event | POWER.DRAW_CARDS_NEXT_TURN_POWER, POWER.ENERGY_NEXT_TURN_POWER | block covered; next-turn draw/energy uncredited |
 | CARD.TORIC_TOUGHNESS | Event | POWER.TORIC_TOUGHNESS_POWER | re-grants block for 2 turns (`AfterBlockCleared`); initial block covered |
 
-### Covered / excluded
+### Event: Covered / excluded
+
 - Generic (1): CARD.BYRD_SWOOP, CARD.CLASH, CARD.ENTRENCH, CARD.EXTERMINATE, CARD.PECK, CARD.RIP_AND_TEAR, CARD.SQUASH, CARD.STACK
 - Card-specific (2): CARD.ABUNDANCE (RandomCardGeneration registry), CARD.BRIGHTEST_FLAME (max HP lost), CARD.DISTRACTION (RandomCardGeneration), CARD.HELLO_WORLD (POWER.HELLO_WORLD_POWER meta-power + random gen), CARD.MAD_SCIENCE (RandomCardGeneration for Chaos rider; note: Expertise/Curious/Improvement/Choking riders apply STRENGTH/DEXTERITY/CURIOUS/IMPROVEMENT/STRANGLE powers whose payoff is uncredited), CARD.METAMORPHOSIS (RandomCardGeneration)
 - Excluded: none
 
 ## Quest (4 cards checked)
 
-### (A) Gaps that fit an existing pattern
+### Quest: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.SPOILS_MAP | Quest | Completing the quest grants 600 gold (`PlayerCmd.GainGold`) and removes the card; gold untracked | gold gained; quest completed (act/floor) | `SpoilsMap.OnQuestComplete` (gold delta around the Task) | Debt (gold delta on owner callback) |
 
-### (B) Gaps needing new mechanics
+### Quest: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.BYRDONIS_EGG | Quest | Adds Hatch rest-site option that obtains Byrdpip relic; out-of-combat, no card stat | hatched (yes/floor); rest sites offered | `ByrdonisEgg.TryModifyRestSiteOptions` / `HatchRestSiteOption.OnSelect` | none (rest-site / out-of-combat) |
 | CARD.DOWSING | Quest | Counts Unknown rooms entered (`RoomsEntered`), completes and `CardCmd.TransformTo<Abundance>` at 5 | rooms progressed; transformed into Abundance (floor) | `Dowsing.BeforeRoomEntered` | none (quest progress + transform) |
 | CARD.LANTERN_KEY | Quest | Forces Act 3 Unknown rooms to Event and next event to WarHistorianRepy | unknown rooms forced to event; WarHistorianRepy reached | `LanternKey.ModifyUnknownMapPointRoomTypes` / `LanternKey.ModifyNextEvent` | none (map/event manipulation) |
 
-### (P) Payoff via power (flag for power audit)
-| Card id | pool | power id(s) | note |
-|---|---|---|---|
+### Quest: (P) Payoff via power (flag for power audit)
 
-### Covered / excluded
+| Card id | pool | power id(s) | note |
+| --- | --- | --- | --- |
+
+### Quest: Covered / excluded
+
 - Generic (1): none
 - Card-specific (2): none
 - Excluded: none
 
 ## Token (14 cards checked)
 
-### (A) Gaps that fit an existing pattern
-| Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+### Token: (A) Gaps that fit an existing pattern
 
-### (B) Gaps needing new mechanics
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 
-### (P) Payoff via power (flag for power audit)
+### Token: (B) Gaps needing new mechanics
+
+| Card id | pool | gap (one line) | proposed stats | hook | analog |
+| --- | --- | --- | --- | --- | --- |
+
+### Token: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | CARD.DISINTEGRATION | Token | POWER.DISINTEGRATION_POWER | KnowledgeDemon choice token (Status type, never played); `OnChosen` applies power outside any card play, so not even the application is credited; payoff via `AfterSideTurnEndLate` |
 | CARD.MIND_ROT | Token | POWER.MIND_ROT_POWER | KnowledgeDemon choice token; `OnChosen` -> hand-draw reduction (`ModifyHandDraw`) |
 | CARD.SLOTH | Token | POWER.SLOTH_POWER | KnowledgeDemon choice token; `OnChosen` -> per-turn card-play cap (`BeforeCardPlayed`) |
 | CARD.WASTE_AWAY | Token | POWER.WASTE_AWAY_POWER | KnowledgeDemon choice token; `OnChosen` -> max energy reduction (`ModifyMaxEnergy`) |
 
-### Covered / excluded
+### Token: Covered / excluded
+
 - Generic (1): CARD.FUEL, CARD.GIANT_ROCK, CARD.LUMINESCE, CARD.MINION_DIVE_BOMB, CARD.MINION_SACRIFICE, CARD.MINION_STRIKE, CARD.SWEEPING_GAZE (Osty attack via `FromOsty(..., this, cardPlay)` carries CardSource)
 - Card-specific (2): CARD.SHIV (pooled meta-card, DeckViewMetaCardKind.Shiv), CARD.SOUL (pooled meta-card, DeckViewMetaCardKind.Soul; its draw is generic), CARD.SOVEREIGN_BLADE (pooled meta-card, DeckViewMetaCardKind.SovereignBlade)
 - Excluded: none
@@ -625,82 +660,96 @@ Verified in Core/RunTracker.cs: Forge is credited per card via `RecordForgeGrant
 
 ## Deprived (1 cards checked)
 
-### (A) Gaps that fit an existing pattern
-| Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+### Deprived: (A) Gaps that fit an existing pattern
 
-### (B) Gaps needing new mechanics
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 
-### (P) Payoff via power (flag for power audit)
+### Deprived: (B) Gaps needing new mechanics
+
+| Card id | pool | gap (one line) | proposed stats | hook | analog |
+| --- | --- | --- | --- | --- | --- |
+
+### Deprived: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 
-### Covered / excluded
+### Deprived: Covered / excluded
+
 - Generic (1): none
 - Card-specific (2): none
 - Excluded: T (parse artifact of `MockCard<T>` in DeprivedCardPool, which is `IsMock => true` and contains only Mock* cards)
 
 ## Curse (18 cards checked)
 
-### (A) Gaps that fit an existing pattern
+### Curse: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.DOUBT | Curse | Turn end in hand applies 1 Weak to self (`PowerCmd.Apply<WeakPower>` with cardSource=this) outside any card play, so AppliedEffects never records it | turns ended in hand; Weak self-applied | `Doubt.OnTurnEndInHand` | Debt / Normality (turn-end-in-hand) |
 | CARD.SHAME | Curse | Turn end in hand applies 1 Frail to self (`PowerCmd.Apply<FrailPower>`) outside any card play; not recorded | turns ended in hand; Frail self-applied | `Shame.OnTurnEndInHand` | Debt / Normality (turn-end-in-hand) |
 | CARD.ENTHRALLED | Curse | Eternal 2-cost curse whose `ShouldPlay` blocks every other card while in hand; only relic tooltip reads its pooled aggregate | turns it locked the hand; energy spent to clear it | `Enthralled.ShouldPlay` (count false returns per turn) + `Hook.BeforeSideTurnEnd` while in hand | Normality (turns ended in hand) |
 
-### (B) Gaps needing new mechanics
+### Curse: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 
-### (P) Payoff via power (flag for power audit)
+### Curse: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 
-### Covered / excluded
+### Curse: Covered / excluded
+
 - Generic (1): CARD.BAD_LUCK (`OnTurnEndInHand` -> `CreatureCmd.Damage(..., this, null)` on owner; RecordDamageFromCard credits TotalHpLost by CardSource), CARD.DECAY (same, 2 dmg), CARD.REGRET (same, damage = hand size captured in `BeforeSideTurnEnd`)
 - Card-specific (2): CARD.DEBT (turn-end gold lost/blocked), CARD.NORMALITY (turns ended in hand + excess energy)
 - Excluded: CARD.ASCENDERS_BANE (no effect), CARD.CLUMSY (no effect), CARD.CURSE_OF_THE_BELL (no effect), CARD.FOLLY (no effect), CARD.GREED (no card behaviour; referenced only by Cursed Pearl relic tooltip), CARD.GUILTY (only self-removal countdown `AfterCombatEnd` -> `CardPileCmd.RemoveFromDeck` after 5 combats), CARD.INJURY (no effect), CARD.POOR_SLEEP (no effect, Retain), CARD.SPORE_MIND (playable but no OnPlay; play/exhaust generic), CARD.WRITHE (no effect, Innate)
 
 ## Status (12 cards checked)
 
-### (A) Gaps that fit an existing pattern
+### Status: (A) Gaps that fit an existing pattern
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | CARD.VOID | Status | On draw loses 1 energy (`PlayerCmd.LoseEnergy`); energy loss not tracked anywhere | energy actually lost; times drawn while energy > 0 | `Void.AfterCardDrawn` (card == this; energy delta around Task) | Debt (resource delta on owner callback) |
 
-### (B) Gaps needing new mechanics
+### Status: (B) Gaps needing new mechanics
+
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 
-### (P) Payoff via power (flag for power audit)
+### Status: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 
-### Covered / excluded
+### Status: Covered / excluded
+
 - Generic (1): CARD.BECKON (`OnTurnEndInHand` self-damage w/ CardSource -> TotalHpLost), CARD.BURN (same), CARD.INFECTION (same), CARD.TOXIC (same), CARD.WITHER (same; `FakeUpgrade` damage growth is enemy-driven), CARD.SLIMED (draw 1), CARD.FRANTIC_ESCAPE (`PowerCmd.ModifyAmount` on enemy SandpitPower fires History.PowerReceived while resolving -> AppliedEffects POWER.SANDPIT_POWER; its own `EnergyCost.AddThisCombat(1)` shows in energy spent)
 - Card-specific (2): none (all Status types are also pooled into per-definition status meta-cards via GetStatusDeckViewCardsLocked)
 - Excluded: CARD.DAZED (no effect), CARD.DEBRIS (empty OnPlay; play/exhaust generic), CARD.SOOT (no effect), CARD.WOUND (no effect)
 
 ## Deprecated (1 cards checked)
 
-### (A) Gaps that fit an existing pattern
-| Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+### Deprecated: (A) Gaps that fit an existing pattern
 
-### (B) Gaps needing new mechanics
 | Card id | pool | gap (one line) | proposed stats | hook | analog |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 
-### (P) Payoff via power (flag for power audit)
+### Deprecated: (B) Gaps needing new mechanics
+
+| Card id | pool | gap (one line) | proposed stats | hook | analog |
+| --- | --- | --- | --- | --- | --- |
+
+### Deprecated: (P) Payoff via power (flag for power audit)
+
 | Card id | pool | power id(s) | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 
-### Covered / excluded
+### Deprecated: Covered / excluded
+
 - Generic (1): none
 - Card-specific (2): none
 - Excluded: CARD.DEPRECATED_CARD (placeholder for missing/deprecated cards; draw 1 + RemoveFromDeck)
-
-

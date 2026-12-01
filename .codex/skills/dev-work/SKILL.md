@@ -142,7 +142,7 @@ fires only on a merge, so a closed-unmerged PR's remote branch survives — the
 flag is doing real work there, not a no-op. Dropping it and stopping leaks the
 remote branch. Do both sides explicitly:
 
-```
+```bash
 gh pr close <number>
 git checkout --detach main
 git branch -D <feature-branch>

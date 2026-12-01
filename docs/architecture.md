@@ -162,7 +162,7 @@ Current UI conventions:
   horizontal position
 - loud section headers are discouraged unless they add real clarity
 - inline icons are preferred for keyword-like effects when they improve scanning
-- rows phrased as “per <recognized concept>” render the hinted **Per** (`/`)
+- rows phrased as “per \<recognized concept>” render the hinted **Per** (`/`)
   concept immediately before the denominator icon; fully icon-driven “in” and
   “this” scopes render `∈`,
   and an aggregate over every member of a plural scope renders `∈ ∀` before

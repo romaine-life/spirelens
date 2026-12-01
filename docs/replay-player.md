@@ -29,7 +29,7 @@ page says so in one line.
 Above the Replay section, the Replays page draws a **Playlists** section: the built-in presets first, then each saved
 playlist, each with its name, run count, playable count and a Play button; one with nothing playable shows
 "Unavailable". The section ends with a one-line hint that saved playlists are made in the web page (`spirelens-db serve`,
-http://127.0.0.1:8737). It is rebuilt every time the page opens. See [Playlists](#playlists).
+<http://127.0.0.1:8737>). It is rebuilt every time the page opens. See [Playlists](#playlists).
 
 To stop a replay: press **Esc**, choose **Stop replay** in the SpireLens overlay, or wait for the end. (The Replays page
 also shows Stop replay while one plays, but playback swallows the clicks needed to get there.) The game returns to the main menu and your data is restored. A finished
@@ -38,7 +38,7 @@ replay stays on the final screen until you exit.
 ### Controls during playback
 
 | | Keyboard | Controller |
-|---|---|---|
+| --- | --- | --- |
 | Pause / resume | Space | Select (View) |
 | Step one input (while paused) | `.` or → | D-pad → |
 | Slower / faster (0.5x, 1x, 2x, 4x, max) | `-` / `=` (also `[` / `]`, keypad −/+) | LB / RB |
@@ -76,7 +76,7 @@ replay has not reached yet. The whole recorded path is drawn as already traveled
 map's marker shows the room the replay is in. The bar's table switches to the map's controls:
 
 | | Keyboard | Controller |
-|---|---|---|
+| --- | --- | --- |
 | Choose a room | Click, or Enter | A |
 | Move between rooms | ↑ / ↓ | D-pad ↑ / ↓ (or left stick) |
 | Previous / next act | the bar's ◀ Previous act / Next act ▶ buttons, or Page Up / Page Down | LB / RB |
@@ -143,7 +143,7 @@ instead of the plain map.
 ## Playlists
 
 A playlist plays a list of recordings back to back. Playlists are made in the run-database web page
-(`spirelens-db serve`, at http://127.0.0.1:8737; see [run-database.md](run-database.md)). The page filters runs and
+(`spirelens-db serve`, at <http://127.0.0.1:8737>; see [run-database.md](run-database.md)). The page filters runs and
 writes playlist files. The game reads those files and plays them. Saved playlists are listed with Play buttons in the
 **Playlists** section of the SpireLens Replays page.
 
@@ -228,7 +228,7 @@ released at Core shutdown, and a generation counter drops callbacks queued by an
 skipped. It reduces the timeline to a list of steps:
 
 | step | from | driver |
-|---|---|---|
+| --- | --- | --- |
 | **Keyframe** | `save_point` that is not `reused` | Wait for the game's own save point there and compare keys. |
 | **Input** | `action` that is player-driven: `play_card`, `use_potion`, `discard_potion`, `end_turn`, `undo_end_turn`, `map_vote`, `pick_relic`, `vote_next_act` | Fed. |
 | **Input** | `choice` | Fed. |
@@ -267,7 +267,7 @@ it. Readiness means the game is in the state the player was in when they made th
 Inputs are fed through these entry points:
 
 | input | how |
-|---|---|
+| --- | --- |
 | play card | `ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(card, target))`. The card is resolved from the recorded `NetCombatCard` index and the target from its combat id. This is the UI's own call. |
 | use potion | `PotionModel.EnqueueManualUse(target)` |
 | discard potion / undo end turn | decoded net action → `RequestEnqueue(net.ToGameAction(player))`, as `NPotionPopup` / `NEndTurnButton` do |

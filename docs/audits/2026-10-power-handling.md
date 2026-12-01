@@ -41,7 +41,7 @@ All `file:line` references are relative to the worktree root.
 ### 1.1 Power payoff patches (`Core/Patches/*Power*`)
 
 | File | Lines | Harmony classes | Hook targets |
-|---|---:|---:|---|
+| --- | ---: | ---: | --- |
 | `AggressionPowerStatsPatch.cs` | 152 | 2 | `AggressionPower.BeforeSideTurnStart`; `CardPileCmd.Add(CardModel,PileType,CardPilePosition,AbstractModel,bool)` |
 | `BufferPowerStatsPatch.cs` | 80 | 2 | `BufferPower.ModifyHpLostAfterOstyLate` (postfix arm); `BufferPower.AfterModifyingHpLostAfterOsty` (prefix commit) |
 | `ConsumingShadowPowerStatsPatch.cs` | 195 | 3 | `ConsumingShadowPower.AfterSideTurnEnd`; `OrbCmd.EvokeLast`; `Hook.AfterOrbEvoked` |
@@ -98,7 +98,7 @@ Other power-related patches:
 Approximate power-specific lines, from method spans (`awk` over the file; methods are attributed by name, so this undercounts):
 
 | Area | Lines | Location |
-|---|---:|---|
+| --- | ---: | --- |
 | Poison ownership and ticks | ~295 | `NotePoisonTickStarting` :34976, `TryRecordPoisonTickDamage` :36352, `AddPoisonOwnershipLocked` :36465 |
 | Meta-power cohort and denominators | ~293 | `InitializeMetaPowerDeckEligibilityLocked` :9381 … `RecordMetaPowerActiveTurnLocked` :9551 |
 | Buffer | ~261 | :9112-9380 |
@@ -201,7 +201,7 @@ in `RunTracker`.
 Legend for attribution model: **Pooled** = credited to `PowerAggregate[powerId]` only, never to a source.
 
 | Power | Trigger hook (owner-specific) | Outcome observation | Attribution model | Persisted fields | Tooltip rows | Boilerplate vs. specific |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Aggression | `BeforeSideTurnStart` window | `CardPileCmd.Add` result (discard→hand), `UpgradeInternal` | Pooled | `AggressionCardsReturnedToHand`, `AggressionCardsUpgraded`, 2× `Rate*` | "Cards returned to hand", "Cards upgraded" plus 6 rate rows | ~85% boilerplate. Specific part: the "direct add only, exclude nested" rule |
 | Buffer | `ModifyHpLostAfterOstyLate` arm, `AfterModifyingHpLostAfterOsty` commit | Modifier delta | **FIFO charge ledger** (card/potion) **and** Pooled **and** per-potion | `PowerAggregate.Buffer*` x3, `CardAggregate.Buffer*` x3, `PotionRunHistoryEntry.Buffer*` x3 | "HP loss prevented" (pooled **and** per-card, same label), "Charges used/granted", "Avg HP loss prevented per charge". **No rate rows** | ~50%. Genuinely specific: the truncation gate, commit on prefix |
 | Consuming Shadow | `AfterSideTurnEnd` window | `OrbCmd.EvokeLast` plus `Hook.AfterOrbEvoked` | Pooled | `OrbsEvoked` (no `Rate*`) | "Orbs evoked". **No rate rows** | ~85% |
@@ -322,6 +322,7 @@ Poison, Rupture, Spectrum Shift*, Spinner†, Stampede, Storm†, Trash to Treas
 (* random-card registry, † orb registry.)
 
 **Partial:**
+
 * Thorns: only the Bronze Scales share. Abrasive, Caltrops and Liquid Bronze shares are not tracked.
 * Vigor: Akabeko only. Patter, Terraforming and Prep Time are not tracked.
 * Strength, Dexterity, Vulnerable, Weak: application counts only (`AppliedEffects`, `VulnerableApplied`), plus relic-specific
@@ -626,7 +627,7 @@ original method, so it flows into every awaited command it issues (`GainBlock` �
 Each existing shared observation point asks `PowerTriggerContext.Current` before its generic fallback:
 
 | Outcome | Existing surface | Framework action |
-|---|---|---|
+| --- | --- | --- |
 | Block | `RecordBlockGainedEntry` (:36495) via `CombatHistoryAddPatch` | If the frame claims Block and receiver = frame owner: credit shares, set the new `BlockChunk.PowerId`/source, **skip `FindLikelyBlockSourceCard`** (fixes 3.3) |
 | Draw | `NoteDrawAttempt` (:34834) / `HookAfterCardDrawnPatch` | Count non-hand draws under the frame. Skip the card fallback |
 | Damage | `DamageReceivedEntry` handler plus `HookAfterDamageGivenPatch` (killing blows, primer) | Dealer = frame owner (or null for tick-type powers) and no card source |
@@ -703,7 +704,7 @@ One `AppendPowerPayoffRows(sb, PowerPayoffDefinition def, PowerPayoffBag? bag, l
 ### 5.8 What happens to the existing per-power code
 
 | Existing | Becomes |
-|---|---|
+| --- | --- |
 | 12 window patch classes (Aggression, Consuming Shadow x2, Dark Embrace x2, Entropy, Feel No Pain, Juggling, Rupture x2, Stampede, Vicious, Danse) | Registry `.On(...)` entries driven by `PowerTriggerTaskPatch` |
 | Feel No Pain/Danse `GainBlock` patches, Dark Embrace/Vicious `Draw` patches | Deleted. The block and draw observers read the frame |
 | 6 `Hook.AfterPlayerTurnStart` power patches plus `TurnsActive`/`CombatsActive`/`DarkEmbraceCombatTurns` | Deleted. `MetaPowerDenominatorPatch` covers every registered power. Legacy fields stay in `RunData`, frozen and unwritten |
@@ -790,7 +791,7 @@ required by CLAUDE.md for each new attribution.
 
 Generated from the decompiled `Models.Powers/*.cs` (overridden hooks | commands issued). A selection of untracked powers:
 
-```
+```text
 AfterimagePower        Counter | AfterCardPlayed,BeforeCardPlayed      | CreatureCmd.GainBlock
 ArsenalPower           Counter | AfterCardGeneratedForCombat           | PowerCmd.Apply<StrengthPower>
 AutomationPower        Instanced Counter | AfterCardDrawn              | PlayerCmd.GainEnergy

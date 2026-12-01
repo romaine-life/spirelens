@@ -9,7 +9,7 @@ There is **no registry, attribute or dictionary**. Coverage is a hand-written
 `if (relicModel is X) { title = ...; body = Build...; return true; }` chain:
 
 | Step | Location | What it does |
-|---|---|---|
+| --- | --- | --- |
 | Entry (in-run inventory hover) | `Core/Patches/NativeHoverTipAugmentationPatch.cs:243` -> `RelicHoverShowPatch.TryBuildNativeHoverTip` (`Core/Patches/RelicHoverTooltipPatch.cs:113`) | Builds the native stats hover tip only when the body builder returns true. |
 | Aggregate lookup | `RelicHoverTooltipPatch.cs:167` `TryBuildInventoryBodyBBCode`, `:292` `GetStatsAggregateId` | Reads `RunData.RelicAggregates[relicId]`. `GetStatsAggregateId` aliases FakeAnchor->ANCHOR, FakeStrikeDummy->STRIKE_DUMMY, SwordOfJade->SWORD_OF_STONE, etc. |
 | **The decision** | `RelicHoverTooltipPatch.cs:531-1802` `TryBuildBodyBBCodeWithLiveActivationCounts` | ~180 `relicModel is X` / `IsRelicModel(relicModel, "MegaCrit...X")` branches. **Falls through to `return false;` at line 1802** - no tooltip at all for any relic not listed. |
@@ -18,6 +18,7 @@ There is **no registry, attribute or dictionary**. Coverage is a hand-written
 | Merchant hover | `RelicHoverTooltipPatch.cs:137` `TryBuildMerchantHoverTip` | Mystic Lighter only. |
 
 Things that are **not** a "has stats" signal:
+
 - `Core/Config/relic-classifications.json` / `relic-taxonomy.json` / `RelicClassificationStore.cs` / `RelicTaxonomy.cs` list every relic, but only drive the combat relic-bar filter and compendium taxonomy filter.
 - `RelicBarFilterRelicFlashPatch` (`Core/Patches/RelicBarFilterPatch.cs:520-529`) patches `RelicModel.Flash` for **every** relic, but only marks bar-filter relevance; it records nothing into `RelicAggregate`.
 - `RelicStatRowVocabulary.cs` only rewrites row labels into icon vocabulary; it has no relic list.
@@ -26,11 +27,13 @@ Things that are **not** a "has stats" signal:
 So: **a relic is tracked iff it appears in the `TryBuildBodyBBCodeWithLiveActivationCounts` chain.** 180 relic classes do (including the Fake*/alias variants).
 
 ### Generic-only
+
 No relic is generic-only unconditionally. The single generic path is the Wax overlay: an untracked relic that Toy Box bestows as Wax shows *only* the three Wax rows. Toy Box pulls via `RelicFactory.PullNextRelicFromFront(player)` with `RollRarity` = Common/Uncommon/Rare (fallback Circlet), so these untracked relics are **generic-only when obtained as Wax** (27):
 
 Common: DataDisk, FencingManual, SneckoSkull. Uncommon: FuneraryMask, GalacticDust, SelfFormingClay, Tingsha, TwistedFunnel. Rare: Bellows, BigHat, CharonsAshes, DemonTongue, EmotionChip, HelicalDart, IvoryTile, LunarPastry, Metronome, MiniRegent, OrangeDough, PaperKrane, PowerCell, StoneCalendar, TheCourier, ToughBandages, UnceasingTop, VexingPuzzlebox. Fallback: Circlet.
 
 ### Exclusions
+
 - `DeprecatedRelic` - only member of `DeprecatedRelicPool`; "relic that has been removed from the game".
 - `VakuuCardSelector` - lives in the Relics namespace but is an `ICardSelector` helper for Whispering Earring, not a `RelicModel`; in no pool.
 - No mock relics exist (there is no `Models.Relics.Mocks` namespace). Every other class is in a live pool.
@@ -38,7 +41,7 @@ Common: DataDisk, FencingManual, SneckoSkull. Uncommon: FuneraryMask, GalacticDu
 ## 2. Counts
 
 | | Count |
-|---|---|
+| --- | --- |
 | Relic classes in `Models.Relics` | 300 |
 | Tracked (in dispatch chain) | 180 |
 | Excluded (deprecated / not a relic) | 2 |
@@ -57,7 +60,7 @@ Conventions: stats are observed outcomes (actual delta read around the relic-own
 ### (A) Fits an existing pattern - 105
 
 | Relic id | Class | What it does | Proposed stats | Hook | Analog in repo |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | RELIC.DIAMOND_DIADEM | DiamondDiadem | Turn 1: 20 Block + 1 Blur | Activations; Block gained (actual); Block effective vs wasted; Block carried into turn 2 by Blur | `AfterSideTurnStart` (TurnNumber<=1) | Anchor - `AnchorBeforeSideTurnStartPatch.cs` |
 | RELIC.SAI | Sai | 7 Block at the start of every turn | Block gained total; avg per turn / per combat; Block effective vs wasted | `AfterSideTurnStart` | Anchor; Orichalcum window via `HookAfterBlockGainedPatch.cs` |
 | RELIC.FAKE_ORICHALCUM | FakeOrichalcum | Exact Orichalcum copy (3 Block at turn end if 0 Block) | Same rows as Orichalcum (activations, Block gained, Block missed, per-turn/per-combat) | `BeforeSideTurnEndVeryEarly` + `BeforeSideTurnEnd` | Orichalcum - `OrichalcumBeforeTurnEndPatch.cs`; alias precedent FakeAnchor in `GetStatsAggregateId` |
@@ -167,7 +170,7 @@ Conventions: stats are observed outcomes (actual delta read around the relic-own
 ### (B) Needs new mechanics - 9
 
 | Relic id | Class | What it does | Proposed stats | Hook | Analog in repo / what is new |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | RELIC.CHEMICAL_X | ChemicalX | X-cost cards get +2 X | X-card plays boosted; X added (`ModifyXValue` delta); damage/Block attributable to the extra X | `BeforeCardPlayed` (flash) + `ModifyXValue` (via `Hook.ModifyXValue`) | New: no X-value observer exists, and splitting a card's output by X share is new. Nearest: SpikedGauntlets cost-modifier rows |
 | RELIC.FAKE_SNECKO_EYE | FakeSneckoEye | Confused every combat (no draw bonus) | Cards whose cost Confused changed; net Energy cost delta vs printed (saved / lost) | `BeforeCombatStart` + `ConfusedPower` cost randomization | New: needs a ConfusedPower cost observer. Nearest: BrilliantScarf cost buckets |
 | RELIC.FUR_COAT | FurCoat | Marks 8 combats in its act; enemies there are set to 1 HP | Marked combats entered; enemies affected; enemy HP removed (pre-set HP - 1) | `BeforeCombatStart` + `AfterCreatureAddedToCombat` | New: HP-set (not damage) observer around `CreatureCmd.SetCurrentHp`, plus reading saved map marks |
@@ -181,7 +184,7 @@ Conventions: stats are observed outcomes (actual delta read around the relic-own
 ### (C) Passive / no meaningful stat - 4
 
 | Relic id | Class | What it does | Proposed stats | Hook | Why |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | RELIC.CIRCLET | Circlet | Fallback relic when a pool is empty; stackable; no overrides | Floor acquired / count held only | none | Class has no behaviour at all. |
 | RELIC.FAKE_MERCHANTS_RUG | FakeMerchantsRug | Fake-merchant fight reward; empty class | Floor acquired only | none | No overrides; pure trophy. |
 | RELIC.WONGO_CUSTOMER_APPRECIATION_BADGE | WongoCustomerAppreciationBadge | Awarded by Welcome to Wongo's at 2000 points; empty class | Floor acquired; optionally badges held | none | No overrides; Wongo points live on `Player.ExtraFields.WongoPoints`, owned by the event. |
@@ -191,7 +194,7 @@ Conventions: stats are observed outcomes (actual delta read around the relic-own
 
 `git show --stat 864bfd9` (9 files, +528):
 
-```
+```text
 Core/Patches/IceCreamStatsPatch.cs               |  59  new Harmony patch on the owner hook (Hook.ShouldPlayerResetEnergy postfix, gated on the relic's own answer)
 Core/Patches/RelicHoverTooltipPatch.cs           |  53  `if (relicModel is IceCream)` branch in the dispatch chain + BuildIceCreamBodyBBCode + Calculate* helpers
 Core/RunData.cs                                  |  11  additive RelicAggregate fields (IceCreamEnergyConserved/Turns/Combats)

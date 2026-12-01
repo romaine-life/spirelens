@@ -1,3 +1,5 @@
+# Run schema fixtures
+
 These fixture files pin on-disk run-file shapes that the mod has written. The
 `v*-` prefix in each filename is historical — it dates the fixture to the
 schema version that existed when it was added. Versions are no longer used at

@@ -15,7 +15,7 @@ recur every cycle.
 ## TL;DR triage
 
 | What you see | Likely cause | Jump to |
-|---|---|---|
+| --- | --- | --- |
 | `build.ps1` fails: *"X does not contain a definition for Y"* | game API drift | [Failure mode 1](#failure-mode-1-bridge--core-build-drift) |
 | Run passes, model JSON is correct, but **screenshots show a frozen/placeholder HUD** (e.g. `88/88` HP, `0/4` energy) | BaseLib too old for the new game build | [Failure mode 2](#failure-mode-2-baselib-version-desync-frozen-hud) |
 | HUD stale only on **debug-loaded** combat saves, BaseLib is current | `CombatStateChanged` not raised on debug load | [Failure mode 3](#failure-mode-3-hud-desync-on-debug-loaded-saves) |
@@ -29,7 +29,7 @@ while the rendered HUD lies. Pixels are the only signal that catches them.
 ## Two repos — don't cross them up
 
 | Concern | Repo | Key paths |
-|---|---|---|
+| --- | --- | --- |
 | Bridge mod build + deploy | `romaine-life/spirelens-mcp` | `build.ps1`, `McpMod*.cs`, `mod-manifest.json` |
 | Core mod | `romaine-life/spirelens` | `Core/`, `Loader/`, `SpireLens.csproj` |
 | Third-party utility lib | `Alchyr/BaseLib-StS2` (vendored on host) | host `mods\BaseLib\` only |
@@ -38,7 +38,7 @@ while the rendered HUD lies. Pixels are the only signal that catches them.
 
 **Symptom.** `build.ps1` fails compiling against `sts2.dll`, e.g.:
 
-```
+```text
 error CS1061: 'MerchantRoom' does not contain a definition for 'Inventory'
 ```
 
@@ -72,7 +72,7 @@ game **must be closed** to replace the DLL).
 the combat HUD frozen at placeholder values — HP bars stuck at e.g. `88/88`,
 energy `0/4`. The game log / bridge surfaces:
 
-```
+```text
 MissingMethodException: Creature.get_ShowsInfiniteHp()
 ```
 
@@ -108,6 +108,7 @@ beta-compat update changed the fallback to the current input field.
 2. Deploy `BaseLib.dll` / `BaseLib.json` / `BaseLib.pck` into host
    `mods\BaseLib\` (game **closed**), back up the old ones.
 3. Confirm `BaseLib.json` reports the new version.
+
 ## Failure mode 3: HUD desync on debug-loaded saves
 
 **Symptom.** The HUD renders stale placeholders right after a scenario load,

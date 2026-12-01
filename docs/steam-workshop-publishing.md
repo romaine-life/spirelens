@@ -8,7 +8,7 @@ SpireLens is published on the Steam Workshop as item
 
 Publishing happens from a standalone workspace **outside this repo** (binaries, not committed):
 
-```
+```text
 D:\repos\spirelens-workshop\
 ├── ModUploader.exe      Megacrit's official uploader (v0.2.0)
 ├── steam_api64.dll      ships with the uploader

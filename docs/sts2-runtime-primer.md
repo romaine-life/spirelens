@@ -96,7 +96,7 @@ Same startup ordering as the section above, different victim.
 `[ModInitializer]`. `NGame` is therefore still inside `_EnterTree` while we run,
 and Godot refuses to parent anything onto a node that is mid-setup:
 
-```
+```text
 ERROR: Parent node is busy setting up children, `add_child()` failed.
 Consider using `add_child.call_deferred(child)` instead.
    at: add_child (scene/main/node.cpp:1689)
@@ -330,7 +330,7 @@ usually gone:
 
 So the options are snapshot when the screen opens.
 
-**`NOverlayStack.Changed`**
+#### `NOverlayStack.Changed`
 
 - It is a plain C# event: the generated add/remove touch a backing delegate,
   and the Godot signal raise invokes it.
@@ -338,7 +338,7 @@ So the options are snapshot when the screen opens.
   new screen with its `_cards`, `_prefs`, `_options` and `_extraOptions`
   already set by `ShowScreen` / `Create`.
 
-**`NPlayerHand.ModeChanged`**
+#### `NPlayerHand.ModeChanged`
 
 - It is the same kind of plain C# event, emitted from the `CurrentMode` setter.
 - `SelectCards` sets `CurrentMode` **before** it stores `_prefs` and
@@ -346,7 +346,7 @@ So the options are snapshot when the screen opens.
   deferred `Callable` call, by which point `SelectCards` has reached its
   `await`.
 
-**Lifetime and hot reload**
+#### Lifetime and hot reload
 
 - Both objects are recreated per run (`NOverlayStack` lives under `NRun`) or
   per combat (`NPlayerHand` lives under `NCombatRoom`). Subscriptions are
@@ -354,7 +354,7 @@ So the options are snapshot when the screen opens.
   shutdown.
 - No Harmony target is involved, so the restart caveat above does not apply.
 
-**Side effects of reading legal actions and intents**
+#### Side effects of reading legal actions and intents
 
 - Reading legal actions calls `CardModel.CanPlay` / `IsValidTarget` and
   `PotionModel.IsValidTarget`. Reading intents calls
@@ -369,7 +369,7 @@ So the options are snapshot when the screen opens.
 
 The replay player ([replay-player.md](replay-player.md)) relies on these runtime facts.
 
-**What `RunManager.ShouldSave = false` covers, and what it doesn't**
+#### What `RunManager.ShouldSave = false` covers, and what it doesn't
 
 It guards the run save (`RunSaveManager.SaveRun(AbstractRoom)` checks it) and everything `RunManager.OnEnded` does at
 run end: progress update, run history, metrics, current-run delete and the Steam stat.
@@ -384,13 +384,13 @@ It does **not** guard:
 says. Playback therefore runs its private `InitializeShared` / `InitializeRunLobby` / `InitializeSavedRun` sequence with
 `shouldSave: false`, without `IncrementNumReloads`, and backs up and restores the rest.
 
-**Save points still fire with ShouldSave off**
+#### Save points still fire with ShouldSave off
 
 `RunSaveManager.SaveRun(AbstractRoom)` is still *called* at every save point; it only skips the write inside. The
 existing `RunSaveSnapshotPatch` prefix (patched since process start) therefore observes replay save points, and
 `RunManager.ToSave(preFinishedRoom)` gives the save that would have been written.
 
-**`CardSelectCmd.LocalSelector` is the game's local selection seam**
+#### `CardSelectCmd.LocalSelector` is the game's local selection seam
 
 - `PushSelector(selector, localOnly: true)` makes every `CardSelectCmd` local-player path ask the selector instead of
   opening its screen. The choice id is still reserved first, so the flow stays the same.
@@ -404,19 +404,19 @@ existing `RunSaveSnapshotPatch` prefix (patched since process start) therefore o
   These complete through their `_completionSource` (or the card reward screen's private `SelectCard` /
   `OnAlternateRewardSelected`).
 
-**Blocking the player's input**
+#### Blocking the player's input
 
 The loader's `HotReloadInputNode` is added under the scene root after the game's scene, so its `_Input` (and the
 `StatsVisibilityHotkeyPatch` postfix on it) sees events before the game's own nodes. `SetInputAsHandled` there also
 stops GUI processing for that event. Clicks, keys and controller buttons are swallowed during playback this way;
 mouse motion passes, so hover still works.
 
-**Core cannot define its own input-handling nodes**
+#### Core cannot define its own input-handling nodes
 
 Core is built without the Godot source generators, so it cannot define nodes with overridden virtuals such as `_Input`.
 Everything input-related goes through that loader node, and UI is plain Godot controls.
 
-**Timers and events without a game hook**
+#### Timers and events without a game hook
 
 Core can't override `_Process`, but a stock Godot `Timer` works. Create it in Core, connect `Timeout` with a C# lambda
 (GodotSharp's generated event for built-in signals, so no source generator is needed), set `ProcessMode = Always`, add
@@ -426,7 +426,7 @@ it under the scene root with `CallDeferred(AddChild)`, and `QueueFree` it at shu
 `FileSystemWatcher` (marshal to the main thread with `Callable.From(...).CallDeferred()`), the scene tree's `NodeAdded`
 signal, or a node's `Ready` signal. `ReplayPlayNowWatcher` combines those three and has no timer.
 
-**Leaving a run that is not the user's**
+#### Leaving a run that is not the user's
 
 `NGame.ReturnToMainMenu()` (fade → `RunManager.CleanUp()` → main menu) is the same path as Save and Quit. With
 `ShouldSave` off, it writes nothing.

@@ -1,3 +1,4 @@
+<!-- markdownlint-disable-next-line MD041 -- a PR description: the PR title is its top-level heading -->
 ## Summary
 
 <!-- What changed, and why? -->

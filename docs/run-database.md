@@ -116,7 +116,7 @@ schema, and that error lands in `spirelens-db.log`.
 
 From a checkout, run it with `go run ./cmd/spirelens-db <command>`.
 
-```
+```text
 spirelens-db ingest [--db path] [--replays dir] [--history dir]... [--no-history]
                     [--spirelens-runs dir] [--force] [--quiet] [--log file]
                     [--no-backup] [--backup-to dir]
@@ -132,7 +132,7 @@ spirelens-db serve [--addr 127.0.0.1:8737] [--db path] [--replays dir]
 Default paths come from `%APPDATA%\SlayTheSpire2`:
 
 | flag | default |
-|---|---|
+| --- | --- |
 | `--db` | `SpireLens\spirelens.db` |
 | `--replays` | `SpireLens\replays` |
 | `--spirelens-runs` | `SpireLens\runs` |
@@ -187,7 +187,7 @@ by kind, and a per-recording summary. The queries live in
 
 `export-decisions` writes one JSON object per line, in run then `dseq` order:
 
-```
+```text
 game_start_time, dseq, event_seq, canonical, format_version, t, kind, phase, player,
 context {floor, act, coord, in_combat, run_time},
 state, options, options_complete, selection, chosen, chosen_index, chosen_indexes,
@@ -229,7 +229,7 @@ An empty string at either level disables backups.
 **What is copied:**
 
 | local | NAS |
-|---|---|
+| --- | --- |
 | `SpireLens\replays\**` | `<dest>\replays\**` |
 | `SpireLens\runs\*.json` (stat records; `*.bak` repair copies are skipped) | `<dest>\runs\` |
 | `spirelens.db`, at most once per local day | `<dest>\db\spirelens-YYYY-MM-DD.db.gz` (the newest 5 are kept) |
@@ -278,7 +278,7 @@ replay playlists. The in-game replay player plays them (see
 [replay-player.md](replay-player.md), "Playlists"). The user approved it on
 2026-10-16.
 
-```
+```bash
 spirelens-db serve            # then open http://127.0.0.1:8737/
 ```
 
@@ -306,7 +306,7 @@ spirelens-db serve            # then open http://127.0.0.1:8737/
     starting value:
 
     | filter | starting value |
-    |---|---|
+    | --- | --- |
     | ascension range | the highest ascension in the database |
     | date range (local dates) | the last 30 days |
     | floor-reached range | 1 to the highest floor |
@@ -515,13 +515,13 @@ the file actually shrinks; this happens once, on the first run of a newer
 tool.
 
 | version | change |
-|---|---|
+| --- | --- |
 | 1 | Initial schema. |
 | 2 | Dropped `raw_json` from `spirelens_card_aggregates` and `spirelens_relic_aggregates`. It duplicated `spirelens_runs.raw_json`. |
 | 3 | Added `taken_over_from_game_start_time` and `taken_over_at_floor` to `recordings` and `spirelens_runs`: the tag of a run taken over from a replay (docs/replay-player.md, "Taking over"). NULL for every other run. |
 
 | table | key | what |
-|---|---|---|
+| --- | --- | --- |
 | `runs` | `game_start_time` | One row per game run, merged from all sources (see below). |
 | `source_files` | `path` | Ingest bookkeeping: kind, size, mtime, fingerprint, status (`ok`, `duplicate`, `error`), message. |
 | `history_runs` | `game_start_time` | Game history run-level fields plus `raw_json`. |

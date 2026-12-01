@@ -1,6 +1,6 @@
 # SpireLens
 
-Source, pull requests, CI, and releases: https://forgejo.romaine.life/romaine-life/spirelens. GitHub is a push mirror. See [publishing](docs/steam-workshop-publishing.md) for the Forgejo release and Workshop flow.
+Source, pull requests, CI, and releases: <https://forgejo.romaine.life/romaine-life/spirelens>. GitHub is a push mirror. See [publishing](docs/steam-workshop-publishing.md) for the Forgejo release and Workshop flow.
 
 Per-card attribution stats mod for [Slay the Spire 2](https://store.steampowered.com/app/2868840/Slay_the_Spire_2/). For every card you play, it tracks what actually happened: effective damage vs. overkill, block that absorbed vs. wasted, drawn cards played vs. idle, energy generated vs. unused, and effect-oriented outcomes like poison damage.
 
@@ -210,7 +210,7 @@ The deck viewer's menu shortcut is injected only into the in-run deck viewer for
 ## Roadmap
 
 | Milestone | Scope | Status |
-|---|---|---|
+| --- | --- | --- |
 | **M1** | Attack damage attribution - the 4 numbers above | OK [#5](https://forgejo.romaine.life/romaine-life/spirelens/issues/5) |
 | **M2a** | Intended block (how much this card contributed) | OK |
 | **M2b** | Block absorption (effective vs wasted) - needs heuristic | [#14](https://forgejo.romaine.life/romaine-life/spirelens/issues/14) |
@@ -294,6 +294,7 @@ Per-run JSON files at `%APPDATA%/SlayTheSpire2/SpireLens/runs/<run-id>.json` (Go
 > **Active Environment Reference (August 1, 2026)**
 >
 > The mod is built against **Slay the Spire 2 (v0.110.1)** on local dev setups with the following mod stack configuration:
+>
 > - **BaseLib** (`v3.4.0+`) — Modding utility dependency
 > - **SpireLens** (`v0.0.0` loader / `v1.0.0` core) — Per-card stats attribution mod
 > - **SpireLens MCP** (`v0.3.4`) — MCP bridge running on port `15526` (`http://localhost:15526/`)

@@ -79,7 +79,7 @@ every later change to this format.
 
 ## On-disk layout
 
-```
+```text
 %APPDATA%\SlayTheSpire2\SpireLens\replays\        (user://SpireLens/replays/)
   <game_start_time>\                              the game's own run id, = {start_time}.run in history/
     header.json
@@ -133,7 +133,7 @@ The log is append-only, with one JSON object per line. Each line is flushed as
 it is written. Envelope fields:
 
 | field | meaning |
-|---|---|
+| --- | --- |
 | `seq` | monotonically increasing per run. It resumes from the file tail after a hot reload or a restart. |
 | `t` | UTC timestamp, millisecond precision |
 | `type` | event type (below) |
@@ -147,7 +147,7 @@ a fresh line.
 Event types:
 
 | type | data |
-|---|---|
+| --- | --- |
 | `recording_started` | `mid_run`, plus the build stamp |
 | `run_started` | `continued` (true when the game resumed from a save), `net_type`, plus the build stamp. The game fires RunStarted again on every Continue. |
 | `core_reloaded` | build stamp. A Core hot reload happened mid-run. Nothing in the game was replayed. |
@@ -189,7 +189,7 @@ Every `sem` also has the action's `text`.
 `decision.kind` values:
 
 | kind | fields | game method |
-|---|---|---|
+| --- | --- | --- |
 | `event_option` | `index`, `page`, `shared`, `event`, `option` (text key), `is_proceed` | `EventSynchronizer.ChooseLocalOption(int index)` |
 | `rest_option` | `index`, `option_id` | `RestSiteSynchronizer.ChooseLocalOption(int index)` |
 | `reward_take` | `set_id`, `index`, `reward_type`, `reward` | `RewardsSetSynchronizer.SelectLocalReward(Reward reward)` |
@@ -227,7 +227,7 @@ meaning. A breaking change would bump the version.
 ### Which decisions get a record
 
 | `kind` | source event | options |
-|---|---|---|
+| --- | --- | --- |
 | `play_card`, `use_potion`, `discard_potion`, `end_turn` | `action` | Every legal combat action: playable hand cards (`CardModel.CanPlay`) × valid targets (`IsValidTarget`, including the no-target case), usable potions (`CombatOnly`/`AnyTime`) × valid targets, potion discards, and end turn. |
 | `use_potion` / `discard_potion` out of combat | `action` | `AnyTime` potions × targets, and discards |
 | `undo_end_turn`, `vote_next_act` | `action` | the single option |
@@ -248,7 +248,7 @@ Leaving a shop or event is not a separate decision. The next decision is the
 
 Each record is one JSON line:
 
-```
+```text
 format_version, dseq, event_seq, event_type, anchor_save_seq, t, kind,
 phase ("combat" | "run"), player, context {floor, act, coord, in_combat, run_time},
 chosen          readable form of what was taken (the event's sem / data)

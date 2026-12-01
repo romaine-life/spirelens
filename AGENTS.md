@@ -159,7 +159,7 @@ When inspecting `mods/`, treat any non-(SpireLens|SpirePad|BaseLib|SpireLensMcp)
 - Run database tool (Go, `cmd/spirelens-db`): released with the mod and
   installed on PATH by home-sync (docs/run-database.md); run browser and
   playlists with `spirelens-db serve`
-  (http://127.0.0.1:8737). Stop `serve` when done; don't leave it running.
+  (<http://127.0.0.1:8737>). Stop `serve` when done; don't leave it running.
 - Build/tests:
   - `dotnet test D:\repos\SpireLens\Tests\SpireLens.Core.Tests\SpireLens.Core.Tests.csproj -c Debug`
 - Focused schema tests:

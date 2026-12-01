@@ -21,7 +21,7 @@ A static scan of `Core/Patches/RelicHoverTooltipPatch.cs` found:
 The literal rows contain these reusable concepts:
 
 | Concept | Candidate rows |
-|---|---:|
+| --- | ---: |
 | Card / cards | 63 |
 | Activation or trigger | 59 |
 | Average | 56 |
@@ -150,7 +150,7 @@ case the row says one word, the symbol's glossary label says another, and the
 they never saw in the row. Counts are distinct labels.
 
 | Row says | Symbol says | Rows |
-|---|---|---:|
+| --- | --- | ---: |
 | HP lost | Damage | 8 |
 | triggered / trigger / triggers | Activation | 11 |
 | Commons / common | Card (no `card_common` concept exists) | 9 |

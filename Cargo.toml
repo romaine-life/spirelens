@@ -1,0 +1,39 @@
+[package]
+name = "spirelens-db"
+version = "0.1.0"
+edition = "2024"
+description = "The SpireLens run database: ingest, stats, decision export, NAS backup and the local playlist page"
+repository = "https://forgejo.romaine.life/romaine-life/spirelens"
+publish = false
+
+# The program is spirelens-db, as it was in Go: the release publishes
+# spirelens-db-windows-amd64.exe, which home-sync installs as spirelens-db.exe.
+[[bin]]
+name = "spirelens-db"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+flate2 = "1.1.11"
+logline = { git = "https://forgejo.romaine.life/romaine-life/logline", tag = "v0.1.6" }
+# SQLite built in, as the Go program's pure-Go SQLite was: no DLL to ship.
+rusqlite = { version = "0.42.0", features = ["bundled"] }
+sha2 = "0.11.3"
+# Go's strconv.IsPrint, which its JSON error text quotes by.
+unicode-general-category = "1.1.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+] }
+
+# A worktree sits inside the main checkout: this keeps cargo from looking up into it.
+[workspace]

@@ -17,7 +17,7 @@ Use `pull-request create romaine-life/spirelens --head <branch> --title <title> 
 `pull-request ready <Forgejo-PR-URL> --local <checkout> --no-auto-merge`, then
 `pull-request merge <Forgejo-PR-URL>` after the checks pass. These commands supersede the
 GitHub PR commands in the historical dev-work document. GitHub is a push mirror.
-CI comes from pipeline-templates' suites (`dotnet`, `go` and `release`, set in its
+CI comes from pipeline-templates' suites (`dotnet`, `rust` and `release`, set in its
 `fleet.json`): they check PRs, and a merge releases the signed package as the next
 `v0.5.N`; `.forgejo/workflows/released.yml` then uploads that release to the Workshop.
 

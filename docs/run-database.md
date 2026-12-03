@@ -10,28 +10,34 @@ are never modified; deleting the database and re-ingesting rebuilds it.
 
 Code:
 
-- `cmd/spirelens-db/main.go`: the CLI.
-- `internal/rundb/`: schema and migrations (`schema.go`), the three importers
-  (`recording.go`, `history.go`, `spirelens.go`), the derived `runs` table
-  (`runs.go`), `stats.go` and `export.go`.
-- `internal/runweb/`: the `serve` web page (`assets/index.html`, embedded),
-  its JSON API, the current-build rule (`build.go`) and the playlist files
-  shared with the game (`playlists.go`).
-- `internal/replayformat/`: the Go port of the pure recording-format logic
-  in `Core/Replay/ReplayFormat.cs` and `DecisionFormat.cs`. Its tests repeat
-  the C# test cases (`RunRecordingFormatTests`, `DecisionRecordFormatTests`).
+A Rust crate at the repository root (`Cargo.toml`, `src/`): the library's
+`spirelens_db::run` is the program, and `src/main.rs` a thin `spirelens-db.exe` around it.
+
+- `src/cli.rs`: the commands and their flags.
+- `src/rundb/`: schema and migrations (`mod.rs`, `schema_v*.sql`), the three
+  importers (`recording.rs`, `history.rs`, `spirelens.rs`), the derived `runs`
+  table (`runs.rs`), `stats.rs`, `export.rs` and `backup.rs`.
+- `src/runweb/`: the `serve` web page (`assets/index.html`, embedded), its JSON
+  API, the current-build rule (`build.rs`) and the playlist files shared with
+  the game (`playlists.rs`).
+- `src/replayformat.rs`: the port of the pure recording-format logic in
+  `Core/Replay/ReplayFormat.cs` and `DecisionFormat.cs`. Its tests repeat the
+  C# test cases (`RunRecordingFormatTests`, `DecisionRecordFormatTests`).
   **Change both sides together**: a change to the timeline cut in C# needs the
   same change and test here.
+- `src/gojson.rs`, `src/gopath.rs`, `src/goflag.rs`, `src/gotime.rs`,
+  `src/tabwriter.rs`: the program was written in Go until 2026-12 (ATT-87), and
+  its database rows, error text, flags and tables were Go's; these keep them so.
 
 ## Decisions
 
 Made by the user on 2026-10-14:
 
 - **SQLite never runs inside the hot-reloaded Core.** Native DLL locking and
-  reload behavior rule it out. The importer is a standalone Go tool in this
-  repo's Go module, using the pure-Go `modernc.org/sqlite` driver (no cgo).
-  `modernc.org/sqlite` is pinned to v1.59.0, the last release whose `go.mod`
-  still says `go 1.25`; newer ones would raise the module's Go version.
+  reload behavior rule it out. The importer is a standalone program in this
+  repo, written in Rust with SQLite built in (rusqlite's bundled SQLite), so it
+  needs no DLL. It was a Go program until 2026-12, converted under the
+  one-language decision (ATT-49, ATT-87).
 - **Storage lives on this laptop.** The default database is
   `%APPDATA%\SlayTheSpire2\SpireLens\spirelens.db` (plus its `-wal`/`-shm`).
   The raw recordings and stat records are backed up to the Synology NAS by
@@ -101,7 +107,7 @@ by itself.
 ### Installing and updating the tool
 
 A merge releases it: pipeline-templates' release suite builds
-`cmd/spirelens-db` from `.goreleaser.yaml` and publishes
+the `spirelens-db` crate (`Cargo.toml`) and publishes
 `spirelens-db-windows-amd64.exe` as its own release asset, beside the mod's
 `SpireLens-windows.zip` and never inside it, so it never reaches the
 Workshop. home-sync then installs it on every home PC as `spirelens-db.exe`,
@@ -114,7 +120,7 @@ schema, and that error lands in `spirelens-db.log`.
 
 ## Commands
 
-From a checkout, run it with `go run ./cmd/spirelens-db <command>`.
+From a checkout, run it with `cargo run -- <command>`.
 
 ```text
 spirelens-db ingest [--db path] [--replays dir] [--history dir]... [--no-history]
@@ -181,7 +187,7 @@ database.
 character, by ascension, most-picked reward cards, cards in winning decks,
 deadliest encounters, most-played cards (SpireLens), decision-record counts
 by kind, and a per-recording summary. The queries live in
-`internal/rundb/stats.go` and serve as worked examples of the schema.
+`src/rundb/stats.rs` and serve as worked examples of the schema.
 
 ### export-decisions
 
@@ -508,7 +514,7 @@ repair backups are ignored.
 ## Schema
 
 `schema_version` records each applied migration. Migrations are listed in
-`internal/rundb/schema.go`. They are **additive and append-only**: never edit
+`src/rundb/mod.rs` (the SQL in `src/rundb/schema_v*.sql`). They are **additive and append-only**: never edit
 a shipped one, add a new version. A database newer than the tool is
 refused. A migration that frees a lot of space is followed by a `VACUUM`, so
 the file actually shrinks; this happens once, on the first run of a newer

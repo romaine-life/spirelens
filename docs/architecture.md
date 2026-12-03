@@ -67,7 +67,7 @@ Historical compatibility is pinned by:
   records). See [docs/run-recording.md](run-recording.md).
 - Those recordings, the game's own `saves/history/*.run` files and the
   `runs/*.json` stat records are imported into a SQLite database by the
-  standalone Go tool `cmd/spirelens-db`, out of process. SQLite never loads
+  standalone Rust program `spirelens-db` (`src/`), out of process. SQLite never loads
   into the hot-reloaded Core. See [docs/run-database.md](run-database.md).
 
 ## Attribution Model

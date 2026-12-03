@@ -556,9 +556,9 @@ contract for any other driver.
 
 ## For the database importer
 
-The importer exists: `cmd/spirelens-db`, documented in
-[run-database.md](run-database.md). Its Go port of the timeline logic is
-`internal/replayformat`. **A change to `ReplayFormat` or `DecisionFormat`
+The importer exists: `spirelens-db` (`src/`), documented in
+[run-database.md](run-database.md). Its port of the timeline logic is
+`src/replayformat.rs`. **A change to `ReplayFormat` or `DecisionFormat`
 needs the same change in that port and its tests.** The notes below are the
 contract it follows.
 

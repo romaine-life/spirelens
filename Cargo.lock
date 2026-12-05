@@ -217,6 +217,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "gostrings"
+version = "0.1.0"
+source = "git+https://forgejo.romaine.life/ordos/gostrings?tag=v0.1.4#0cfa9cbfa783b97826a1e70c20c684c9e9447a2b"
+
+[[package]]
 name = "hashbrown"
 version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -310,9 +315,10 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "logline"
 version = "0.1.0"
-source = "git+https://forgejo.romaine.life/romaine-life/logline?tag=v0.1.6#7d9cf1e1e298557316134d58264975fb4b58004b"
+source = "git+https://forgejo.romaine.life/ordos/logline?tag=v0.1.9#7552da7665ee83603f8f3bfc51befdd7fd646140"
 dependencies = [
  "chrono",
+ "gostrings",
  "regex",
 ]
 

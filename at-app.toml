@@ -1,0 +1,34 @@
+schema = 1
+
+[apps.baselib]
+kind = "sts2-mod"
+entry = "BaseLib.json"
+modDir = "BaseLib"
+
+[apps.baselib.assets]
+"BaseLib-windows.zip" = "."
+"BaseLib-windows.zip.signature.json" = "BaseLib-windows.zip.signature.json"
+
+[apps.baselib.handoff]
+waitWhileRunning = "SlayTheSpire2.exe"
+
+[apps.spirelens]
+kind = "sts2-mod"
+entry = "SpireLens.json"
+modDir = "SpireLens"
+
+[apps.spirelens.assets]
+"SpireLens-windows.zip" = "."
+"SpireLens-windows.zip.signature.json" = "SpireLens-windows.zip.signature.json"
+
+[apps.spirelens.handoff]
+waitWhileRunning = "SlayTheSpire2.exe"
+
+[apps.spirelens-db]
+entry = "spirelens-db.exe"
+
+[apps.spirelens-db.assets]
+"spirelens-db-windows-amd64.exe" = "spirelens-db.exe"
+
+[apps.spirelens-db.registers]
+logs = [{ app = "spirelens", path = '%TEMP%\spirelens-loader-diag.log' }, '%APPDATA%\SlayTheSpire2\SpireLens\spirelens-db.log']

@@ -15,7 +15,7 @@ path = "src/main.rs"
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 flate2 = "1.1.11"
-logline = { git = "https://forgejo.romaine.life/ix/logline", tag = "v0.1.9" }
+logline = { git = "https://forgejo.romaine.life/ix/logline", tag = "v0.1.13" }
 # SQLite built in, as the Go program's pure-Go SQLite was: no DLL to ship.
 rusqlite = { version = "0.42.0", features = ["bundled"] }
 sha2 = "0.11.3"

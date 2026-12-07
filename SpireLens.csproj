@@ -22,7 +22,7 @@
              ordos/logline at this commit (v0.1.4), fetched into obj/ by FetchLogline.
              Moving to a newer logline is moving this pin; no take-up PR does it. -->
         <LoglineCommit>f70b79296762016b3400e3069dd96ea64770d4a0</LoglineCommit>
-        <LoglineUrl>https://forgejo.romaine.life/ordos/logline.git</LoglineUrl>
+        <LoglineUrl>https://forgejo.romaine.life/ix/logline.git</LoglineUrl>
         <LoglineSource>$(MSBuildProjectDirectory)\obj\logline\$(LoglineCommit)</LoglineSource>
     </PropertyGroup>
 

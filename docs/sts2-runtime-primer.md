@@ -1040,6 +1040,13 @@ be traced to one physical card:
   prevented amount is the drop across that call — post-Block unblocked HP
   loss, not the attack's intended damage. `AfterModifyingHpLostAfterOsty`
   then confirms the spend.
+- Since v0.115 the HP-loss modifiers take a trailing `DamagePreviewTiming
+  timing` and also run for damage previews. Real damage from
+  `CreatureCmd.Damage` passes `None`; anything else is a preview that spends
+  no charge, so the arm ignores it. The hook binds by name because the
+  signature differs between game versions (v0.114 and earlier have five
+  parameters), and a stale exact-signature patch fails to install, which
+  silently records no Buffer outcomes at all.
 - Arm on the modifier and commit on the follow-up, and gate the arm on the
   same `decimal.Truncate(before) != decimal.Truncate(after)` test that
   `Hook.ModifyHpLost` uses to decide which modifiers get the follow-up call.

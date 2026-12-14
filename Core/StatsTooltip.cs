@@ -36,20 +36,22 @@ public static class StatsTooltip
     private static readonly PropertyInfo DescriptionProperty =
         AccessTools.Property(typeof(HoverTip), nameof(HoverTip.Description));
 
+    // v0.114 made this setter init-only. An init accessor's signature differs
+    // from a plain set, so a compiled `ShouldOverrideTextOverflow = x` throws
+    // MissingMethodException on every tip. Reflection binds either shape.
+    private static readonly PropertyInfo TextOverflowProperty =
+        AccessTools.Property(typeof(HoverTip), nameof(HoverTip.ShouldOverrideTextOverflow));
+
     internal static HoverTip CreateNativeTip(
         string titleText,
         string bodyBBCode,
         bool stretchHorizontally = false)
     {
-        var tip = new HoverTip
-        {
-            ShouldOverrideTextOverflow = stretchHorizontally,
-        };
-
         // HoverTip is a record struct whose raw-string Title and Description
         // setters are private. Box it so the same native fields used by the
         // game can be populated without inventing a parallel UI node.
-        object boxed = tip;
+        object boxed = new HoverTip();
+        TextOverflowProperty.SetValue(boxed, stretchHorizontally);
         IdField.SetValue(boxed, NativeStatsTipId);
         TitleProperty.SetValue(boxed, titleText);
         DescriptionProperty.SetValue(

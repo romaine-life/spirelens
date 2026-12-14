@@ -1259,8 +1259,10 @@ public static class ReplayPlayer
             var previous = SaveManager.Instance.LoadRunSave();
             if (previous.Success && previous.SaveData is { } old)
             {
+                // The game reads the dread streak before UpdateProgress changes it.
+                var dreadStreak = ReadDreadStreak(old);
                 SaveManager.Instance.UpdateProgressWithRunData(old, victory: false);
-                RunHistoryUtilities.CreateRunHistoryEntry(old, victory: false, isAbandoned: true, old.PlatformType);
+                CreateAbandonedRunHistoryEntry(old, dreadStreak);
                 RunTracker.CloseSavedRunAsAbandoned(old.StartTime);
                 CoreMain.Logger.Info($"Take over: abandoned the previous in-progress run (game_start_time={old.StartTime})");
             }
@@ -1294,6 +1296,26 @@ public static class ReplayPlayer
         _runIndex = -1;
         ReplayPlayNowWatcher.OnReplayEnded();
         Toast("You took over: it's your run now");
+    }
+
+    // v0.115 added a dreadStreak parameter to CreateRunHistoryEntry (and
+    // AscensionHelper.GetDreadStreak to fill it). CI compiles against an older
+    // sts2.dll, so both are bound by reflection and either shape works.
+    private static int ReadDreadStreak(SerializableRun run)
+    {
+        var getter = HarmonyLib.AccessTools.Method(
+            typeof(AscensionHelper), "GetDreadStreak", new[] { typeof(SerializableRun) });
+        return getter?.Invoke(null, new object[] { run }) is int streak ? streak : -1;
+    }
+
+    private static void CreateAbandonedRunHistoryEntry(SerializableRun run, int dreadStreak)
+    {
+        var create = typeof(RunHistoryUtilities).GetMethods()
+            .Single(m => m.Name == nameof(RunHistoryUtilities.CreateRunHistoryEntry));
+        object[] args = create.GetParameters().Length == 5
+            ? new object[] { run, false, true, dreadStreak, run.PlatformType }
+            : new object[] { run, false, true, run.PlatformType };
+        create.Invoke(null, args);
     }
 
     /// <summary>

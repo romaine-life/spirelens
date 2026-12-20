@@ -25,7 +25,12 @@ mirroring the release suite (pipeline-templates `suites/release`, `suites/dotnet
 `suites/rust`). Work the route out yourself from those, `docs/steam-workshop-publishing.md`
 and the kb; don't hand Nelson a string of questions about it (Nelson, 2026-12-20: "im really
 fucking tired of getting asked a million questions for this"). **Never upload to the Steam
-Workshop unless Nelson asks for it** (2026-12-20: "no workshop until i ask"). The kb is
+Workshop unless Nelson asks for it** (2026-12-20: "no workshop until i ask").
+home-sync is dead, so nothing delivers a release: install it on this PC yourself in the same
+session. Copy the release zips into the game's `mods\SpireLens` and `mods\BaseLib`; move a DLL the
+running game has locked to `.old` first. Then hot-reload Core. Put `spirelens-db` in
+`C:\Program Files\packages\spirelens-db\v0.5.N` and repoint the `current` junction; that step
+needs an elevated shell. The kb is
 `genesis kb search <words>` (genesis is on PATH at `D:\Programs\genesis`).
 
 ## Non-negotiables that are easy to get backwards

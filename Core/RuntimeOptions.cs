@@ -30,6 +30,11 @@ public sealed class RuntimeOptions
     public string? BuildDate { get; set; }
     public string? BuildTimestampUtc { get; set; }
 
+    // Null from a Loader that predates the setting: the buttons then show,
+    // as the setting's default does, and the toggle reads as needing a game
+    // restart.
+    public bool? ShowRestartButtons { get; set; }
+
     /// <summary>
     /// The selected build-date zone as its Loader enum member name. Falls back
     /// to <see cref="BuildTimeZoneId"/> for a Loader whose snapshot predates

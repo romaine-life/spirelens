@@ -132,6 +132,8 @@ public static class CoreMain
         // backup must be noticed before any tracker or recorder attaches.
         Replay.Playback.ReplayPlayer.OnCoreInitialize();
         Replay.Playback.ReplayPlayNowWatcher.Initialize();
+        try { RestartButtons.Initialize(); }
+        catch (Exception e) { Logger.Error($"Restart buttons not started: {e}"); }
         RunTracker.InitializeHooks();
         // Run recording (docs/run-recording.md). Re-attaches to a run in
         // progress, so it also covers a mid-run hot reload.
@@ -227,6 +229,9 @@ public static class CoreMain
 
         try { RunTimerStatsTooltip.Shutdown(); }
         catch (Exception e) { Logger.Error($"Shutdown: run timer tooltip teardown failed: {e}"); }
+
+        try { RestartButtons.Shutdown(); }
+        catch (Exception e) { Logger.Error($"Shutdown: restart buttons teardown failed: {e}"); }
 
         try { SpireLensOptionsMenu.Destroy(); }
         catch (Exception e) { Logger.Error($"Shutdown: options menu teardown failed: {e}"); }

@@ -66,6 +66,9 @@ public static class SpireLensOptionsMenu
     private static readonly Dictionary<int, Action> RowActions = new();
     private static Button? _restartRoomButton;
     private static int _restartRoomIndex = -1;
+    private static Button? _refightButton;
+    private static int _refightIndex = -1;
+    private static bool _refightArmed;
     private static Button? _potionHistoryButton;
     private static Button? _buildTimeZoneButton;
     private static Button? _replayButton;
@@ -99,7 +102,9 @@ public static class SpireLensOptionsMenu
         RuntimeOptionsProvider.Refresh();
         RefreshToggleRows();
         _restartArmed = false;
+        _refightArmed = false;
         RefreshRestartRoomRow();
+        RefreshRefightRow();
         RefreshPotionHistoryRow();
         RefreshReplayRow();
         RefreshBuildTimeZoneRow();
@@ -126,7 +131,9 @@ public static class SpireLensOptionsMenu
         if (_layer == null || !GodotObject.IsInstanceValid(_layer)) return;
         _layer.Visible = false;
         _restartArmed = false;
+        _refightArmed = false;
         RefreshRestartRoomRow();
+        RefreshRefightRow();
         CoreMain.Logger.Info($"SpireLens options menu closed ({source})");
     }
 
@@ -178,6 +185,9 @@ public static class SpireLensOptionsMenu
         RowActions.Clear();
         _restartRoomButton = null;
         _restartRoomIndex = -1;
+        _refightButton = null;
+        _refightIndex = -1;
+        _refightArmed = false;
         _potionHistoryButton = null;
         _buildTimeZoneButton = null;
         _buildInfoLabel = null;
@@ -312,6 +322,12 @@ public static class SpireLensOptionsMenu
         AddHeader(rows, "Practice");
         _restartRoomIndex = SelectableButtons.Count;
         _restartRoomButton = AddAction(rows, "Restart this room", OnRestartRoomActivated);
+        _refightIndex = SelectableButtons.Count;
+        _refightButton = AddAction(rows, "Refight", OnRefightActivated);
+        AddToggle(rows, "Show restart buttons in combat, on rewards and on death",
+            () => RuntimeOptionsProvider.Current.ShowRestartButtons ?? true,
+            SetShowRestartButtons,
+            () => RuntimeOptionsProvider.Current.ShowRestartButtons != null);
 
         // Quiet, non-selectable footer: which Loader build is running.
         _buildInfoLabel = NewLabel("", 17);
@@ -322,6 +338,7 @@ public static class SpireLensOptionsMenu
         RefreshPotionHistoryRow();
         RefreshReplayRow();
         RefreshRestartRoomRow();
+        RefreshRefightRow();
         RefreshBuildTimeZoneRow();
         RefreshBuildInfo();
 
@@ -567,6 +584,13 @@ public static class SpireLensOptionsMenu
             enabled,
             source);
 
+    private static void SetShowRestartButtons(bool enabled, string source) =>
+        SetRuntimeOption(
+            nameof(RuntimeOptions.ShowRestartButtons),
+            "Show restart buttons",
+            enabled,
+            source);
+
     private static void SetDebugLogging(bool enabled, string source)
     {
         if (SetRuntimeOption(nameof(RuntimeOptions.EnableDebugLogging), "Debug logging", enabled, source))
@@ -645,6 +669,11 @@ public static class SpireLensOptionsMenu
         {
             _restartArmed = false;
             RefreshRestartRoomRow();
+        }
+        if (_refightArmed && _selectedIndex != _refightIndex)
+        {
+            _refightArmed = false;
+            RefreshRefightRow();
         }
 
         RefreshSelectionHighlight();
@@ -753,6 +782,62 @@ public static class SpireLensOptionsMenu
             // screen, not to the top of the fight.
             : $"Restart this {noun}  —  {availability.ReplayNote}";
         _restartRoomButton.Modulate = _restartArmed
+            ? new Color(1f, 0.68f, 0.4f)
+            : new Color(1f, 1f, 1f);
+    }
+
+    /// <summary>
+    /// Two-step confirm, like the restart row: a refight discards the win and
+    /// everything taken from its rewards.
+    /// </summary>
+    private static void OnRefightActivated()
+    {
+        var availability = RoomResetter.DescribeRefight();
+        if (!availability.CanRestart)
+        {
+            _refightArmed = false;
+            RefreshRefightRow();
+            CoreMain.Logger.Info(
+                $"SpireLens options: refight unavailable ({availability.BlockedReason})");
+            return;
+        }
+
+        if (!_refightArmed)
+        {
+            _refightArmed = true;
+            RefreshRefightRow();
+            return;
+        }
+
+        _refightArmed = false;
+        Close("refight button");
+        RoomResetter.RequestRefight("options menu");
+    }
+
+    /// <summary>
+    /// The row is only shown while there is a won fight to refight — from its
+    /// reward screen until the next room — because the restart row already
+    /// covers every other moment.
+    /// </summary>
+    private static void RefreshRefightRow()
+    {
+        if (_refightButton == null || !GodotObject.IsInstanceValid(_refightButton))
+            return;
+
+        var availability = RoomResetter.DescribeRefight();
+        if (IsSelectableRowIndex(_refightIndex))
+            SelectableRows[_refightIndex].Visible = availability.CanRestart;
+        if (!availability.CanRestart)
+        {
+            _refightArmed = false;
+            return;
+        }
+
+        string what = availability.RoomNoun == "combat" ? "Refight this combat" : $"Replay this {availability.RoomNoun}";
+        _refightButton.Text = _refightArmed
+            ? $"{what}  —  select again to confirm"
+            : $"{what}  —  {availability.ReplayNote}";
+        _refightButton.Modulate = _refightArmed
             ? new Color(1f, 0.68f, 0.4f)
             : new Color(1f, 1f, 1f);
     }

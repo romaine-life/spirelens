@@ -114,6 +114,57 @@ public static class RunStorage
         }
     }
 
+    // Beside the death restore point, and for the same reason outside runs/.
+    // One file, because only the fight just won can be refought.
+    public static string RefightRestorePath =>
+        ProjectSettings.GlobalizePath("user://SpireLens/refight-restore.json");
+
+    /// <summary>
+    /// Persist the refight restore point so a Core hot reload, or a Save and
+    /// Quit on the reward screen, does not lose it. Best effort: failing costs
+    /// only the refight offer, never the victory.
+    /// </summary>
+    public static void SaveRefightRestorePoint(RefightRestorePoint point)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(RefightRestorePath)!);
+            File.WriteAllText(RefightRestorePath, JsonSerializer.Serialize(point, Options));
+        }
+        catch (Exception e)
+        {
+            CoreMain.Logger.Error($"SaveRefightRestorePoint failed: {e.Message}");
+        }
+    }
+
+    /// <summary>The stored refight restore point, or null if there is none.</summary>
+    public static RefightRestorePoint? LoadRefightRestorePoint()
+    {
+        try
+        {
+            return File.Exists(RefightRestorePath)
+                ? JsonSerializer.Deserialize<RefightRestorePoint>(File.ReadAllText(RefightRestorePath), Options)
+                : null;
+        }
+        catch (Exception e)
+        {
+            CoreMain.LogDebug($"LoadRefightRestorePoint failed: {e.Message}");
+            return null;
+        }
+    }
+
+    public static void DeleteRefightRestorePoint()
+    {
+        try
+        {
+            if (File.Exists(RefightRestorePath)) File.Delete(RefightRestorePath);
+        }
+        catch (Exception e)
+        {
+            CoreMain.LogDebug($"DeleteRefightRestorePoint failed: {e.Message}");
+        }
+    }
+
     /// <summary>
     /// On-disk shape of the rewind target: the run record as it stood at the
     /// game's last run save, and which save that was (see

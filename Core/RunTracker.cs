@@ -1905,6 +1905,117 @@ public static partial class RunTracker
     }
 
     /// <summary>
+    /// The live run's run-save snapshot as it stands: its run id, the save
+    /// point it describes, and the serialized record. False when there is
+    /// none.
+    ///
+    /// <see cref="RoomResetter"/> reads it at a combat-victory save, before
+    /// <see cref="OnRunSaveWriting"/> drops it, because at that instant it is
+    /// still the room-entry snapshot — the rewind target a refight needs once
+    /// the game has replaced the room-entry save with the reward-screen one.
+    /// </summary>
+    public static bool TryPeekRunSaveSnapshot(
+        out string runId,
+        out string savePoint,
+        out string runJson)
+    {
+        lock (_lock)
+        {
+            runId = "";
+            savePoint = "";
+            runJson = "";
+            if (_currentRun == null) return false;
+
+            var json = EnsureRunSaveSnapshotLoadedLocked(_currentRun.RunId, out var point);
+            if (json == null || point == null) return false;
+
+            runId = _currentRun.RunId;
+            savePoint = point;
+            runJson = json;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// The run id and save point of the live run's run-save snapshot, or nulls
+    /// when there is none. A refight is only valid while this still names the
+    /// victory save it was kept at: any later save means the game has moved on.
+    /// </summary>
+    public static (string? RunId, string? SavePoint) CurrentRunSaveSnapshotPoint
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (_currentRun == null) return (null, null);
+                return EnsureRunSaveSnapshotLoadedLocked(_currentRun.RunId, out var point) == null
+                    ? (null, null)
+                    : (_currentRun.RunId, point);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Rewind the live record to the room-entry snapshot a refight kept, and
+    /// make that snapshot the run-save snapshot again. Returns false, having
+    /// changed nothing, when the kept record is not this run's.
+    ///
+    /// The won fight was promoted at <c>CombatEnded</c>, and the reward screen
+    /// may have committed gold, cards and potions since, so the live record has
+    /// to go back exactly as far as the game does — to room entry — or the
+    /// fight would be banked twice when it is won again. Reinstating the
+    /// room-entry snapshot is what keeps the next restart, Continue or death
+    /// undo matching the save the refight writes back; the <c>RunStarted</c>
+    /// adoption that follows rewinds to it a second time, which is a no-op.
+    /// Identity maps are left to <see cref="AdoptRunLocked"/>, as in
+    /// <see cref="RollBackToLastRunSave"/>.
+    /// </summary>
+    public static bool RollBackToRefightPoint(
+        string runId,
+        string recordJson,
+        string recordSavePoint,
+        string source)
+    {
+        lock (_lock)
+        {
+            try
+            {
+                if (_currentRun == null || _currentRun.RunId != runId) return false;
+
+                var restored = JsonSerializer.Deserialize<RunData>(recordJson, RunStorage.Options);
+                if (restored == null
+                    || restored.RunId != runId
+                    || restored.GameStartTime != _currentRun.GameStartTime
+                    || restored.Outcome != InProgressOutcome)
+                {
+                    return false;
+                }
+
+                var beforeFloor = _currentRun.FloorReached;
+                _currentRun = restored;
+                _pendingCombat = null;
+                _unsavedRunTimeSeconds = 0;
+                _runSaveSnapshotAwaitingPromotionPoint = null;
+                _runSaveSnapshotJson = recordJson;
+                _runSaveSnapshotRunId = runId;
+                _runSaveSnapshotPoint = recordSavePoint;
+                RunStorage.SaveRunSaveSnapshot(runId, recordSavePoint, recordJson);
+                RunStorage.SaveAsync(_currentRun);
+
+                CoreMain.Logger.Info(
+                    $"Run record rewound to room entry for a refight ({source}): "
+                    + $"run={runId} floor={beforeFloor}->{_currentRun.FloorReached} [{recordSavePoint}]");
+                return true;
+            }
+            catch (Exception e)
+            {
+                CoreMain.Logger.Error($"RollBackToRefightPoint failed: {e}");
+                return false;
+            }
+        }
+    }
+
+    /// <summary>
     /// True when <paramref name="run"/> is an in-memory record for a game run
     /// that has already finished.
     ///

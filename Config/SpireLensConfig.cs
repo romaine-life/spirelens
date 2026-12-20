@@ -38,9 +38,6 @@ public sealed class SpireLensConfig : SimpleModConfig
 
     public static bool HideNonCombatRelicStats { get; set; }
 
-    [ConfigSection("Practice")]
-    public static bool ShowRestartButtons { get; set; } = true;
-
     [ConfigSection("Performance")]
     public static bool DisableCardStatsDuringCombat { get; set; }
 
@@ -85,7 +82,6 @@ public sealed class SpireLensConfig : SimpleModConfig
         (nameof(UseVerboseHandStats), "Full card stats in hand (instead of compact)"),
         (nameof(ShowCombatOnlyRelicsAtCombatScreen), "Show combat-only relics at the combat screen"),
         (nameof(HideNonCombatRelicStats), "Force show only combat relics on all screens"),
-        (nameof(ShowRestartButtons), "Show restart buttons in combat, on rewards and on death"),
         (nameof(DisableCardStatsDuringCombat), "Pause card tracking during combat"),
         (nameof(EnableDebugLogging), "Debug logging"),
         (nameof(BuildTimeZone), "Build date time zone"),

@@ -32,7 +32,6 @@ public sealed class RuntimeOptionsSnapshot
     public string BuildCommit { get; set; } = "";
     public string BuildDate { get; set; } = "";
     public string BuildTimestampUtc { get; set; } = "";
-    public bool ShowRestartButtons { get; set; } = true;
 }
 
 public static class RuntimeOptionsBridge
@@ -73,11 +72,6 @@ public static class RuntimeOptionsBridge
                     v => SpireLensConfig.ShowHandTooltips = v)),
             [nameof(SpireLensConfig.UseVerboseHandStats)] =
                 value => TryApplyBool(value, SetVerboseHandStatsEnabled),
-            [nameof(SpireLensConfig.ShowRestartButtons)] =
-                value => TryApplyBool(value, enabled => SaveIfChanged(
-                    SpireLensConfig.ShowRestartButtons,
-                    enabled,
-                    v => SpireLensConfig.ShowRestartButtons = v)),
             [nameof(SpireLensConfig.DisableCardStatsDuringCombat)] =
                 value => TryApplyBool(value, enabled => SaveIfChanged(
                     SpireLensConfig.DisableCardStatsDuringCombat,
@@ -383,7 +377,6 @@ public static class RuntimeOptionsBridge
             BuildCommit = SpireLensConfig.BuildCommit,
             BuildDate = SpireLensConfig.BuildDate,
             BuildTimestampUtc = SpireLensConfig.BuildTimestampUtc,
-            ShowRestartButtons = SpireLensConfig.ShowRestartButtons,
         };
     }
 

@@ -324,10 +324,6 @@ public static class SpireLensOptionsMenu
         _restartRoomButton = AddAction(rows, "Restart this room", OnRestartRoomActivated);
         _refightIndex = SelectableButtons.Count;
         _refightButton = AddAction(rows, "Refight", OnRefightActivated);
-        AddToggle(rows, "Show restart buttons in combat, on rewards and on death",
-            () => RuntimeOptionsProvider.Current.ShowRestartButtons ?? true,
-            SetShowRestartButtons,
-            () => RuntimeOptionsProvider.Current.ShowRestartButtons != null);
 
         // Quiet, non-selectable footer: which Loader build is running.
         _buildInfoLabel = NewLabel("", 17);
@@ -584,13 +580,6 @@ public static class SpireLensOptionsMenu
             enabled,
             source);
 
-    private static void SetShowRestartButtons(bool enabled, string source) =>
-        SetRuntimeOption(
-            nameof(RuntimeOptions.ShowRestartButtons),
-            "Show restart buttons",
-            enabled,
-            source);
-
     private static void SetDebugLogging(bool enabled, string source)
     {
         if (SetRuntimeOption(nameof(RuntimeOptions.EnableDebugLogging), "Debug logging", enabled, source))
@@ -774,17 +763,31 @@ public static class SpireLensOptionsMenu
             return;
         }
 
-        var noun = availability.RoomNoun;
+        var what = RestartRowLabel(availability);
         _restartRoomButton.Text = _restartArmed
-            ? $"Restart this {noun}  —  select again to confirm"
+            ? $"{what}  —  select again to confirm"
             // The note comes from the availability, because where a replay
             // lands differs by room: a finished fight returns to its reward
             // screen, not to the top of the fight.
-            : $"Restart this {noun}  —  {availability.ReplayNote}";
+            : $"{what}  —  {availability.ReplayNote}";
         _restartRoomButton.Modulate = _restartArmed
             ? new Color(1f, 0.68f, 0.4f)
             : new Color(1f, 1f, 1f);
     }
+
+    /// <summary>
+    /// The restart row names what it does where the player is: restart the
+    /// fight in progress, redo a won fight's rewards, undo a death, or restart
+    /// a shop, event, rest site or treasure room.
+    /// </summary>
+    private static string RestartRowLabel(RoomRestartAvailability availability) =>
+        availability switch
+        {
+            { UndoesDeath: true } => $"Undo death  —  restart this {availability.RoomNoun}",
+            { RoomNoun: "combat rewards" or "event rewards" } => "Redo rewards",
+            { RoomNoun: "combat" } => "Restart combat",
+            _ => $"Restart this {availability.RoomNoun}",
+        };
 
     /// <summary>
     /// Two-step confirm, like the restart row: a refight discards the win and
@@ -833,7 +836,7 @@ public static class SpireLensOptionsMenu
             return;
         }
 
-        string what = availability.RoomNoun == "combat" ? "Refight this combat" : $"Replay this {availability.RoomNoun}";
+        string what = availability.RoomNoun == "combat" ? "Refight" : $"Replay this {availability.RoomNoun}";
         _refightButton.Text = _refightArmed
             ? $"{what}  —  select again to confirm"
             : $"{what}  —  {availability.ReplayNote}";

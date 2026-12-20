@@ -158,12 +158,7 @@ public class HookPatchTargetTests
         Assert.NotNull(target);
         Assert.Equal("MegaCrit.Sts2.Core.Hooks.Hook", target!.DeclaringType?.FullName);
         Assert.Contains(target.Name, new[] { "BeforeSideTurnEnd", "BeforeTurnEnd" });
-        Assert.Equal(
-            new[] { "side", "participants" },
-            target.GetParameters()
-                .Select(parameter => parameter.Name)
-                .TakeLast(2)
-                .ToArray());
+        AssertBeforeSideTurnEndBindsPrefix(target, typeof(HookBeforeSideTurnEndUnlimitedAttackChargeRelicsPatch));
 
         var sideParameter = target.GetParameters().SingleOrDefault(parameter => parameter.Name == "side");
         Assert.NotNull(sideParameter);
@@ -217,14 +212,7 @@ public class HookPatchTargetTests
         Assert.NotNull(target);
         Assert.Equal("MegaCrit.Sts2.Core.Hooks.Hook", target!.DeclaringType?.FullName);
         Assert.Contains(target.Name, new[] { "BeforeSideTurnEnd", "BeforeTurnEnd" });
-        Assert.Equal(
-            new[]
-            {
-                "combatState",
-                "side",
-                "participants",
-            },
-            target.GetParameters().Select(p => p.Name).ToArray());
+        AssertBeforeSideTurnEndBindsPrefix(target, typeof(HookBeforeSideTurnEndLetterOpenerPatch));
 
         var sideParameter = target.GetParameters().SingleOrDefault(p => p.Name == "side");
         Assert.NotNull(sideParameter);
@@ -265,9 +253,7 @@ public class HookPatchTargetTests
         Assert.Equal("MegaCrit.Sts2.Core.Hooks.Hook", target!.DeclaringType?.FullName);
         Assert.Contains(target.Name, new[] { "BeforeSideTurnEnd", "BeforeTurnEnd" });
 
-        Assert.Equal(
-            new[] { "combatState", "side", "participants" },
-            target.GetParameters().Select(p => p.Name).ToArray());
+        AssertBeforeSideTurnEndBindsPrefix(target, typeof(HookBeforeSideTurnEndTurnEnergyRelicsPatch));
 
         var combatStateParameter = target.GetParameters().SingleOrDefault(p => p.Name == "combatState");
         Assert.NotNull(combatStateParameter);
@@ -409,6 +395,38 @@ public class HookPatchTargetTests
         Assert.Equal("MegaCrit.Sts2.Core.Models.Relics.NeowsBones", target!.DeclaringType?.FullName);
         Assert.Equal("AfterObtained", target.Name);
         Assert.Empty(target.GetParameters());
+    }
+
+    /// <summary>
+    /// <c>Hook.BeforeSideTurnEnd</c> is <c>(combatState, side, participants)</c>,
+    /// and since STS2 v0.114 it also takes an optional trailing
+    /// <c>beforeWaitingForChoices</c> callback, which the player turn end
+    /// passes. The callback runs once, after every listener has started, so the
+    /// hook still fires once per side turn end. Harmony binds a prefix's
+    /// arguments by name, so the patch needs three things: the three parameters
+    /// in the game's order, a type for each one that its prefix accepts, and no
+    /// other required parameter. The exact parameter list is not pinned, so the
+    /// test passes on both the checked-in and the installed sts2.dll.
+    /// </summary>
+    private static void AssertBeforeSideTurnEndBindsPrefix(MethodBase target, Type patchType)
+    {
+        var expected = new[] { "combatState", "side", "participants" };
+        var parameters = target.GetParameters();
+        Assert.Equal(expected, parameters.Take(expected.Length).Select(p => p.Name).ToArray());
+        Assert.All(parameters.Skip(expected.Length), extra => Assert.True(
+            extra.IsOptional,
+            $"{target.Name} gained a required parameter '{extra.Name}'"));
+
+        var prefix = patchType.GetMethod("Prefix", BindingFlags.Public | BindingFlags.Static);
+        Assert.NotNull(prefix);
+        foreach (var bound in prefix!.GetParameters())
+        {
+            var match = parameters.SingleOrDefault(p => p.Name == bound.Name);
+            Assert.True(match != null, $"{target.Name} has no '{bound.Name}' for {patchType.Name}.Prefix");
+            Assert.True(
+                bound.ParameterType.IsAssignableFrom(match!.ParameterType),
+                $"{target.Name}.{bound.Name} is {match.ParameterType}, {patchType.Name}.Prefix takes {bound.ParameterType}");
+        }
     }
 
     private static MethodBase? InvokeTargetMethod(Type patchType)

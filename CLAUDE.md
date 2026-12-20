@@ -19,9 +19,13 @@ origin/main, `git push origin HEAD:main`. This supersedes the GitHub PR commands
 historical dev-work document; `pull-request` is ix's alone. GitHub is a push mirror.
 With CI on, pipeline-templates' suites (`dotnet`, `rust` and `release`, set in its
 `fleet.json`) check PRs, and a merge releases the signed package as the next `v0.5.N`;
-`.forgejo/workflows/released.yml` then uploads that release to the Workshop. While it is off
-nothing releases: the hand route written down (kb `web-app-release-by-hand-ci-off`) is for AKS
-web apps, not this package, so ask Nelson before releasing. The kb is
+`.forgejo/workflows/released.yml` then uploads that release to the Workshop. While it is off,
+the session that lands a change also releases it by hand as the next `v0.5.N` Forgejo release,
+mirroring the release suite (pipeline-templates `suites/release`, `suites/dotnet`,
+`suites/rust`). Work the route out yourself from those, `docs/steam-workshop-publishing.md`
+and the kb; don't hand Nelson a string of questions about it (Nelson, 2026-12-20: "im really
+fucking tired of getting asked a million questions for this"). **Never upload to the Steam
+Workshop unless Nelson asks for it** (2026-12-20: "no workshop until i ask"). The kb is
 `genesis kb search <words>` (genesis is on PATH at `D:\Programs\genesis`).
 
 ## Non-negotiables that are easy to get backwards

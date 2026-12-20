@@ -13,13 +13,16 @@ in it are all expected here.
 ## Forgejo workflow
 
 The repository home is `https://forgejo.romaine.life/romaine-life/spirelens`.
-Use `pull-request create romaine-life/spirelens --head <branch> --title <title> --body-file <file>`,
-`pull-request ready <Forgejo-PR-URL> --local <checkout> --no-auto-merge`, then
-`pull-request merge <Forgejo-PR-URL>` after the checks pass. These commands supersede the
-GitHub PR commands in the historical dev-work document. GitHub is a push mirror.
-CI comes from pipeline-templates' suites (`dotnet`, `rust` and `release`, set in its
-`fleet.json`): they check PRs, and a merge releases the signed package as the next
-`v0.5.N`; `.forgejo/workflows/released.yml` then uploads that release to the Workshop.
+While CI is off (kb `ci-off-while-bootstrapping-anvil`), there are no PRs and no CI runs:
+build and test locally (AGENTS.md's commands), then land straight on main: rebase on
+origin/main, `git push origin HEAD:main`. This supersedes the GitHub PR commands in the
+historical dev-work document; `pull-request` is ix's alone. GitHub is a push mirror.
+With CI on, pipeline-templates' suites (`dotnet`, `rust` and `release`, set in its
+`fleet.json`) check PRs, and a merge releases the signed package as the next `v0.5.N`;
+`.forgejo/workflows/released.yml` then uploads that release to the Workshop. While it is off
+nothing releases: the hand route written down (kb `web-app-release-by-hand-ci-off`) is for AKS
+web apps, not this package, so ask Nelson before releasing. The kb is
+`genesis kb search <words>` (genesis is on PATH at `D:\Programs\genesis`).
 
 ## Non-negotiables that are easy to get backwards
 

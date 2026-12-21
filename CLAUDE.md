@@ -28,9 +28,14 @@ fucking tired of getting asked a million questions for this"). **Never upload to
 Workshop unless Nelson asks for it** (2026-12-20: "no workshop until i ask").
 home-sync is dead, so nothing delivers a release: install it on this PC yourself in the same
 session. Copy the release zips into the game's `mods\SpireLens` and `mods\BaseLib`; move a DLL the
-running game has locked to `.old` first. Then hot-reload Core. Put `spirelens-db` in
-`C:\Program Files\packages\spirelens-db\v0.5.N` and repoint the `current` junction; that step
-needs an elevated shell. The kb is
+running game has locked to `.old` first. Then hot-reload Core.
+**`spirelens-db` gets a new version only when its code changes** (Nelson, 2026-12-21). Take the
+version V that the last release's `spirelens-db-windows-amd64.exe` reports (`--version`; it can be
+older than that release) and run `git diff --quiet V HEAD -- src Cargo.toml Cargo.lock .cargo`. No
+difference: don't build it; attach that same exe, byte for byte, to the new release. Otherwise build
+and sign it as the new `v0.5.N`. Run the same check from the version installed on this PC, and
+install only on a difference: put the exe in `C:\Program Files\packages\spirelens-db\<its version>`
+and repoint the `current` junction, which needs an elevated shell. The kb is
 `genesis kb search <words>` (genesis is on PATH at `D:\Programs\genesis`).
 
 ## Non-negotiables that are easy to get backwards

@@ -114,6 +114,12 @@ Workshop. home-sync then installs it on every home PC as `spirelens-db.exe`,
 on the user's PATH (the `spirelens-db` tool in shell-config-profile-home's
 `machine/state.json`). `spirelens-db version` names the release a PC has.
 
+While CI is off, releases are made by hand, and the tool gets a new version only
+when its own code changes (`src`, `Cargo.toml`, `Cargo.lock`, `.cargo`). A release
+that leaves those alone attaches the previous exe unchanged, so its version can
+be older than the release it is in, and there is nothing to install. The check
+is in `CLAUDE.md`, "Forgejo workflow".
+
 The game keeps launching whatever exe is installed. A newer tool migrates the
 database on its first run. An older tool refuses a database with a newer
 schema, and that error lands in `spirelens-db.log`.

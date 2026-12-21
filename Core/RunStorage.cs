@@ -116,52 +116,52 @@ public static class RunStorage
 
     // Beside the death restore point, and for the same reason outside runs/.
     // One file, because only the fight just won can be refought.
-    public static string RefightRestorePath =>
+    public static string RoomEntryRestorePath =>
         ProjectSettings.GlobalizePath("user://SpireLens/refight-restore.json");
 
     /// <summary>
-    /// Persist the refight restore point so a Core hot reload, or a Save and
-    /// Quit on the reward screen, does not lose it. Best effort: failing costs
-    /// only the refight offer, never the victory.
+    /// Persist the room-entry restore point so a Core hot reload, or a Save and
+    /// Quit on the reward screen or after an Ancient, does not lose it. Best
+    /// effort: failing costs only the offer to go back, never the run.
     /// </summary>
-    public static void SaveRefightRestorePoint(RefightRestorePoint point)
+    public static void SaveRoomEntryRestorePoint(RoomEntryRestorePoint point)
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(RefightRestorePath)!);
-            File.WriteAllText(RefightRestorePath, JsonSerializer.Serialize(point, Options));
+            Directory.CreateDirectory(Path.GetDirectoryName(RoomEntryRestorePath)!);
+            File.WriteAllText(RoomEntryRestorePath, JsonSerializer.Serialize(point, Options));
         }
         catch (Exception e)
         {
-            CoreMain.Logger.Error($"SaveRefightRestorePoint failed: {e.Message}");
+            CoreMain.Logger.Error($"SaveRoomEntryRestorePoint failed: {e.Message}");
         }
     }
 
-    /// <summary>The stored refight restore point, or null if there is none.</summary>
-    public static RefightRestorePoint? LoadRefightRestorePoint()
+    /// <summary>The stored room-entry restore point, or null if there is none.</summary>
+    public static RoomEntryRestorePoint? LoadRoomEntryRestorePoint()
     {
         try
         {
-            return File.Exists(RefightRestorePath)
-                ? JsonSerializer.Deserialize<RefightRestorePoint>(File.ReadAllText(RefightRestorePath), Options)
+            return File.Exists(RoomEntryRestorePath)
+                ? JsonSerializer.Deserialize<RoomEntryRestorePoint>(File.ReadAllText(RoomEntryRestorePath), Options)
                 : null;
         }
         catch (Exception e)
         {
-            CoreMain.LogDebug($"LoadRefightRestorePoint failed: {e.Message}");
+            CoreMain.LogDebug($"LoadRoomEntryRestorePoint failed: {e.Message}");
             return null;
         }
     }
 
-    public static void DeleteRefightRestorePoint()
+    public static void DeleteRoomEntryRestorePoint()
     {
         try
         {
-            if (File.Exists(RefightRestorePath)) File.Delete(RefightRestorePath);
+            if (File.Exists(RoomEntryRestorePath)) File.Delete(RoomEntryRestorePath);
         }
         catch (Exception e)
         {
-            CoreMain.LogDebug($"DeleteRefightRestorePoint failed: {e.Message}");
+            CoreMain.LogDebug($"DeleteRoomEntryRestorePoint failed: {e.Message}");
         }
     }
 

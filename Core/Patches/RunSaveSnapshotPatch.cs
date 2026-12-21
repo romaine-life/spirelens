@@ -23,8 +23,9 @@ namespace SpireLens.Core.Patches;
 /// room restart or a main-menu Continue cannot count any of it twice.
 ///
 /// It also gives <see cref="RoomResetter"/> its one chance to keep a won
-/// fight refightable: at the victory save the file on disk is still the room's
-/// opening state, and a moment later it is not.
+/// fight refightable and a picked Ancient bonus re-pickable: at the victory or
+/// finished-Ancient save the file on disk is still the room's opening state,
+/// and a moment later it is not.
 /// </summary>
 [HarmonyPatch(typeof(RunSaveManager), nameof(RunSaveManager.SaveRun), new[] { typeof(AbstractRoom) })]
 public static class RunSaveSnapshotPatch
@@ -39,12 +40,13 @@ public static class RunSaveSnapshotPatch
             Replay.Playback.ReplayPlayer.OnGameSavePoint(preFinishedRoom);
             Replay.Playback.ReplayPlaybackGuard.OnSavePoint(preFinishedRoom);
             if (!RunTracker.GameWritesRunSave()) return;
-            // First: at a victory save it keeps the room-entry save and the
-            // room-entry snapshot, which the tracker is about to drop.
-            // Its own try: a failed refight capture must never cost the
+            // First: at a victory or finished-Ancient save it keeps the
+            // room-entry save and the room-entry snapshot, which the tracker
+            // is about to replace.
+            // Its own try: a failed room-entry capture must never cost the
             // tracker's snapshot below.
             try { RoomResetter.OnRunSaveWriting(preFinishedRoom); }
-            catch (Exception e) { CoreMain.Logger.Error($"RunSaveSnapshotPatch: refight capture failed: {e}"); }
+            catch (Exception e) { CoreMain.Logger.Error($"RunSaveSnapshotPatch: room-entry capture failed: {e}"); }
             RunTracker.OnRunSaveWriting(preFinishedRoom);
         }
         catch (Exception e)

@@ -777,8 +777,9 @@ public static class SpireLensOptionsMenu
 
     /// <summary>
     /// The restart row names what it does where the player is: restart the
-    /// fight in progress, redo a won fight's rewards, undo a death, or restart
-    /// a shop, event, rest site or treasure room.
+    /// fight in progress, redo a won fight's rewards, undo a death, bring an
+    /// Ancient's choice back, or restart a shop, event, rest site or treasure
+    /// room.
     /// </summary>
     private static string RestartRowLabel(RoomRestartAvailability availability) =>
         availability switch
@@ -786,6 +787,7 @@ public static class SpireLensOptionsMenu
             { UndoesDeath: true } => $"Undo death  —  restart this {availability.RoomNoun}",
             { RoomNoun: "combat rewards" or "event rewards" } => "Redo rewards",
             { RoomNoun: "combat" } => "Restart combat",
+            { RoomNoun: RoomResetter.AncientBonus } => "Restart ancient bonus",
             _ => $"Restart this {availability.RoomNoun}",
         };
 

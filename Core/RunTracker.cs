@@ -1909,10 +1909,10 @@ public static partial class RunTracker
     /// point it describes, and the serialized record. False when there is
     /// none.
     ///
-    /// <see cref="RoomResetter"/> reads it at a combat-victory save, before
-    /// <see cref="OnRunSaveWriting"/> drops it, because at that instant it is
-    /// still the room-entry snapshot — the rewind target a refight needs once
-    /// the game has replaced the room-entry save with the reward-screen one.
+    /// <see cref="RoomResetter"/> reads it at a combat-victory or finished-Ancient
+    /// save, before <see cref="OnRunSaveWriting"/> replaces it, because at that
+    /// instant it is still the room-entry snapshot — the rewind target a refight
+    /// or a re-picked bonus needs once the game has overwritten the room-entry save.
     /// </summary>
     public static bool TryPeekRunSaveSnapshot(
         out string runId,
@@ -1938,8 +1938,8 @@ public static partial class RunTracker
 
     /// <summary>
     /// The run id and save point of the live run's run-save snapshot, or nulls
-    /// when there is none. A refight is only valid while this still names the
-    /// victory save it was kept at: any later save means the game has moved on.
+    /// when there is none. A kept room-entry save is only valid while this still
+    /// names the save it was kept at: any later save means the game has moved on.
     /// </summary>
     public static (string? RunId, string? SavePoint) CurrentRunSaveSnapshotPoint
     {
@@ -1956,21 +1956,23 @@ public static partial class RunTracker
     }
 
     /// <summary>
-    /// Rewind the live record to the room-entry snapshot a refight kept, and
+    /// Rewind the live record to the room-entry snapshot <see cref="RoomResetter"/> kept, and
     /// make that snapshot the run-save snapshot again. Returns false, having
     /// changed nothing, when the kept record is not this run's.
     ///
     /// The won fight was promoted at <c>CombatEnded</c>, and the reward screen
     /// may have committed gold, cards and potions since, so the live record has
     /// to go back exactly as far as the game does — to room entry — or the
-    /// fight would be banked twice when it is won again. Reinstating the
+    /// fight would be banked twice when it is won again. An Ancient's relic,
+    /// and whatever it granted, was committed at the pick and goes back the
+    /// same way. Reinstating the
     /// room-entry snapshot is what keeps the next restart, Continue or death
-    /// undo matching the save the refight writes back; the <c>RunStarted</c>
+    /// undo matching the save the restart writes back; the <c>RunStarted</c>
     /// adoption that follows rewinds to it a second time, which is a no-op.
     /// Identity maps are left to <see cref="AdoptRunLocked"/>, as in
     /// <see cref="RollBackToLastRunSave"/>.
     /// </summary>
-    public static bool RollBackToRefightPoint(
+    public static bool RollBackToRoomEntry(
         string runId,
         string recordJson,
         string recordSavePoint,
@@ -2003,13 +2005,13 @@ public static partial class RunTracker
                 RunStorage.SaveAsync(_currentRun);
 
                 CoreMain.Logger.Info(
-                    $"Run record rewound to room entry for a refight ({source}): "
+                    $"Run record rewound to room entry ({source}): "
                     + $"run={runId} floor={beforeFloor}->{_currentRun.FloorReached} [{recordSavePoint}]");
                 return true;
             }
             catch (Exception e)
             {
-                CoreMain.Logger.Error($"RollBackToRefightPoint failed: {e}");
+                CoreMain.Logger.Error($"RollBackToRoomEntry failed: {e}");
                 return false;
             }
         }

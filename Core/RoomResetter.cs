@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
 using MegaCrit.Sts2.Core.Nodes;
@@ -31,9 +32,10 @@ public readonly record struct RoomRestartAvailability(
     string? RoomNoun,
     string? BlockedReason,
     string? ReplayNote = null,
-    bool UndoesDeath = false)
+    RestartKind Kind = RestartKind.Room)
 {
     public bool CanRestart => BlockedReason == null;
+    public bool UndoesDeath => Kind == RestartKind.UndoDeath;
 }
 
 /// <summary>
@@ -62,12 +64,13 @@ public sealed class DeathRestorePoint
 }
 
 /// <summary>
-/// What a combat victory overwrites, kept so the won fight can be fought
-/// again. Written by <see cref="RoomResetter.OnRunSaveWriting"/> at the
-/// victory save, immediately before the game replaces the room-entry run save
-/// with the reward-screen one.
+/// The room-entry state a pre-finished-room save overwrites, kept so a won
+/// fight can be fought again and an Ancient's bonus can be picked again.
+/// Written by <see cref="RoomResetter.OnRunSaveWriting"/> at that save,
+/// immediately before the game replaces the room-entry run save with the
+/// room's aftermath.
 /// </summary>
-public sealed class RefightRestorePoint
+public sealed class RoomEntryRestorePoint
 {
     public int ProfileId { get; set; }
 
@@ -80,8 +83,11 @@ public sealed class RefightRestorePoint
     /// <summary><c>current_run.save</c> as it stood at room entry, in the game's own JSON.</summary>
     public string RunSave { get; set; } = "";
 
-    /// <summary>The progress state as it stood before the win was counted into it.</summary>
-    public string Progress { get; set; } = "";
+    /// <summary>
+    /// The progress state as it stood before a win was counted into it. Null
+    /// for an Ancient, whose choice counts nothing that a replay would repeat.
+    /// </summary>
+    public string? Progress { get; set; }
 
     /// <summary>The run record as it stood at room entry, in the on-disk shape.</summary>
     public string RecordSnapshot { get; set; } = "";
@@ -90,26 +96,32 @@ public sealed class RefightRestorePoint
     public string RecordSavePoint { get; set; } = "";
 
     /// <summary>
-    /// The save point of the victory save itself. The refight is only valid
-    /// while the run-save snapshot still names it: any later save means the
-    /// game has moved on.
+    /// The save point of the save that replaced the room-entry one: the
+    /// victory save, or the finished Ancient's. The point is only valid while
+    /// the run-save snapshot still names it: any later save means the game has
+    /// moved on.
     /// </summary>
-    public string VictorySavePoint { get; set; } = "";
+    public string SupersedingSavePoint { get; set; } = "";
 
-    /// <summary>"combat", or "event" when an event option started the fight and the room-entry save replays the event.</summary>
+    /// <summary>
+    /// "combat"; "event" when an event option started the fight and the
+    /// room-entry save replays the event; or
+    /// <see cref="RoomResetter.AncientBonus"/>.
+    /// </summary>
     public string RoomNoun { get; set; } = "combat";
 }
 
 /// <summary>
 /// Which kind of restart to run. <see cref="Room"/> replays the run save on
-/// disk; <see cref="UndoDeath"/> and <see cref="Refight"/> replay a save
-/// SpireLens kept from before the game deleted or overwrote it.
+/// disk; <see cref="UndoDeath"/> and <see cref="RoomEntry"/> replay a save
+/// SpireLens kept from before the game deleted or overwrote it. A refight and
+/// a re-picked Ancient bonus are both <see cref="RoomEntry"/>.
 /// </summary>
 public enum RestartKind
 {
     Room,
     UndoDeath,
-    Refight,
+    RoomEntry,
 }
 
 /// <summary>
@@ -128,9 +140,11 @@ public enum RestartKind
 /// The two exceptions are the only places the game rewrites the save with a
 /// pre-finished room: <c>CombatManager</c> at combat victory, and
 /// <c>EventRoom.OnEventStateChanged</c> when an Ancient event finishes. Past
-/// either point the save is the room's aftermath rather than its opening, so a
-/// replay lands on the won fight's reward screen or just after the Ancient
-/// resolved — <see cref="Describe"/> still offers it and says so.
+/// either point the save is the room's aftermath rather than its opening. A
+/// replay of a won fight lands on its reward screen, which is worth going back
+/// to, so <see cref="Describe"/> offers it and says so. A replay of a finished
+/// Ancient lands after the choice with nothing left to do, so there the
+/// restart replays the room-entry save <see cref="OnRunSaveWriting"/> kept.
 ///
 /// The load sequence mirrors the main menu's Continue button
 /// (<c>NMainMenu</c>: FromSerializable → SetUpSavedSingleplayer → LoadRun),
@@ -207,7 +221,7 @@ public static class RoomResetter
                 var death = FindDeathRestorePoint(run, out var deathBlocked);
                 return death == null
                     ? Blocked(deathBlocked)
-                    : new RoomRestartAvailability(death.RoomNoun, null, death.ReplayNote, UndoesDeath: true);
+                    : new RoomRestartAvailability(death.RoomNoun, null, death.ReplayNote, RestartKind.UndoDeath);
             }
 
             if (run.IsCleaningUp) return Blocked("run is shutting down");
@@ -258,17 +272,27 @@ public static class RoomResetter
 
                 case EventRoom eventRoom:
                     // Ancient events are the one event kind that saves on
-                    // completion (EventRoom.OnEventStateChanged), and an event
-                    // option that started a fight leaves that fight's victory
-                    // save behind. Both replay to just after the thing
-                    // resolved rather than to the room's start.
+                    // completion (EventRoom.OnEventStateChanged), so once the
+                    // bonus is picked the save on disk only replays to just
+                    // after the pick. The choice itself comes back from the
+                    // room-entry save kept at that moment; without one (picked
+                    // before this build was running) there is nothing to redo.
                     if (eventRoom.IsPreFinished)
-                        return Available("event", AfterItResolved);
+                    {
+                        return FindRoomEntryPoint(run)?.RoomNoun == AncientBonus
+                            ? new RoomRestartAvailability(AncientBonus, null, RepickTheBonus, RestartKind.RoomEntry)
+                            : Blocked("nothing kept from before the ancient bonus was picked");
+                    }
 
+                    // An event option that started a fight leaves that fight's
+                    // victory save behind, which replays the reward screen
+                    // rather than the event.
                     if (FoughtAtCurrentMapPoint(state) && !combatRunning)
                         return Available("event rewards", ToTheRewardScreen);
 
-                    return Available("event", FromTheStart);
+                    return Available(
+                        eventRoom.CanonicalEvent is AncientEventModel ? AncientBonus : "event",
+                        FromTheStart);
 
                 default:
                     // Every room type the game has is handled above, so this is
@@ -302,7 +326,7 @@ public static class RoomResetter
         _restartInProgress = true;
         TaskHelper.RunSafely(RestartAsync(
             availability.RoomNoun!,
-            availability.UndoesDeath ? RestartKind.UndoDeath : RestartKind.Room,
+            availability.Kind,
             source));
         return true;
     }
@@ -330,12 +354,13 @@ public static class RoomResetter
                 return Blocked("singleplayer only");
             if (CombatManager.Instance?.IsInProgress == true) return Blocked("fight still running");
 
-            var point = FindRefightPoint(run);
-            if (point == null) return Blocked("no won fight to refight");
+            var point = FindRoomEntryPoint(run);
+            // A kept Ancient is the restart row's to offer, not a refight.
+            if (point == null || point.RoomNoun == AncientBonus) return Blocked("no won fight to refight");
 
             return point.RoomNoun == "event"
-                ? Available("event", RefightTheEvent)
-                : Available("combat", RefightTheCombat);
+                ? new RoomRestartAvailability("event", null, RefightTheEvent, RestartKind.RoomEntry)
+                : new RoomRestartAvailability("combat", null, RefightTheCombat, RestartKind.RoomEntry);
         }
         catch (Exception e)
         {
@@ -356,7 +381,7 @@ public static class RoomResetter
         }
 
         _restartInProgress = true;
-        TaskHelper.RunSafely(RestartAsync(availability.RoomNoun!, RestartKind.Refight, source));
+        TaskHelper.RunSafely(RestartAsync(availability.RoomNoun!, availability.Kind, source));
         return true;
     }
 
@@ -364,24 +389,28 @@ public static class RoomResetter
     /// Called from <c>RunSaveSnapshotPatch</c> at every run save the game
     /// writes, ahead of <see cref="RunTracker.OnRunSaveWriting"/>.
     ///
-    /// At a combat-victory save the file on disk and the run-save snapshot are
-    /// both still the room's opening state — nothing writes while a fight
-    /// runs — and this is the last moment either exists: the game is about to
-    /// overwrite the save, and the tracker is about to drop the snapshot. The
-    /// progress state is kept too, because <c>UpdateProgressAfterCombatWon</c>
-    /// runs after this save and would otherwise count the fight's win twice
-    /// when it is won again. Any other save moves the run past the fight, so
-    /// it forgets the point.
+    /// At a combat-victory save, and at the one a finished Ancient writes, the
+    /// file on disk and the run-save snapshot are both still the room's opening
+    /// state — nothing writes while a fight or an event runs — and this is the
+    /// last moment either exists: the game is about to overwrite the save, and
+    /// the tracker is about to replace the snapshot. For a fight the progress
+    /// state is kept too, because <c>UpdateProgressAfterCombatWon</c> runs
+    /// after this save and would otherwise count the win twice when it is won
+    /// again. Any other save moves the run past the room, so it forgets the
+    /// point.
     /// </summary>
     public static void OnRunSaveWriting(AbstractRoom? preFinishedRoom)
     {
         if (Replay.Playback.ReplayPlaybackGuard.SuppressTracking) return;
 
         // Whatever this save is, the previous point is now stale: either the
-        // run has moved past its fight, or this victory replaces it (and a
+        // run has moved past its room, or this save replaces it (and a
         // stale one must not survive a capture that fails below).
-        ForgetRefightPoint();
-        if (preFinishedRoom is not CombatRoom) return;
+        ForgetRoomEntryPoint();
+        // Ancients are the only events the game ever saves as pre-finished.
+        if (preFinishedRoom is not (CombatRoom or EventRoom)) return;
+        bool ancient = preFinishedRoom is EventRoom;
+        string what = ancient ? "ancient bonus not re-pickable" : "fight not refightable";
 
         try
         {
@@ -393,15 +422,15 @@ public static class RoomResetter
 
             if (!RunTracker.TryPeekRunSaveSnapshot(out var runId, out var recordPoint, out var recordJson))
             {
-                CoreMain.Logger.Info("RoomResetter: fight not refightable (no room-entry snapshot)");
+                CoreMain.Logger.Info($"RoomResetter: {what} (no room-entry snapshot)");
                 return;
             }
 
-            var victoryPoint = RunTracker.DescribeRunSavePoint(state);
-            if (victoryPoint == null || victoryPoint == recordPoint)
+            var supersedingPoint = RunTracker.DescribeRunSavePoint(state);
+            if (supersedingPoint == null || supersedingPoint == recordPoint)
             {
                 CoreMain.Logger.Info(
-                    $"RoomResetter: fight not refightable (snapshot [{recordPoint}] is not a room-entry snapshot)");
+                    $"RoomResetter: {what} (snapshot [{recordPoint}] is not a room-entry snapshot)");
                 return;
             }
 
@@ -409,72 +438,77 @@ public static class RoomResetter
             if (!read.Success || read.SaveData == null)
             {
                 CoreMain.Logger.Info(
-                    $"RoomResetter: fight not refightable (run save unreadable: {read.Status} {read.ErrorMessage})");
+                    $"RoomResetter: {what} (run save unreadable: {read.Status} {read.ErrorMessage})");
                 return;
             }
 
             var save = read.SaveData;
-            // The save a refight replays has to be the room's opening state.
+            // The save being kept has to be the room's opening state.
             // A pre-finished one (a second fight at the same map point) would
             // replay the wrong thing.
             if (save.PreFinishedRoom != null || save.StartTime != run._startTime)
             {
                 CoreMain.Logger.Info(
-                    "RoomResetter: fight not refightable (run save on disk is not this room's opening state)");
+                    $"RoomResetter: {what} (run save on disk is not this room's opening state)");
                 return;
             }
 
-            var progress = SaveManager.Instance.Progress.ToSerializable();
-            progress.SchemaVersion = SaveManager.Instance.GetLatestSchemaVersion<SerializableProgress>();
+            string? progressJson = null;
+            if (!ancient)
+            {
+                var progress = SaveManager.Instance.Progress.ToSerializable();
+                progress.SchemaVersion = SaveManager.Instance.GetLatestSchemaVersion<SerializableProgress>();
+                progressJson = SaveManager.ToJson(progress);
+            }
 
-            var point = new RefightRestorePoint
+            var point = new RoomEntryRestorePoint
             {
                 ProfileId = SaveManager.Instance.CurrentProfileId,
                 GameStartTime = save.StartTime,
                 RunId = runId,
                 RunSave = SaveManager.ToJson(save),
-                Progress = SaveManager.ToJson(progress),
+                Progress = progressJson,
                 RecordSnapshot = recordJson,
                 RecordSavePoint = recordPoint,
-                VictorySavePoint = victoryPoint,
-                RoomNoun = state.BaseRoom is EventRoom ? "event" : "combat",
+                SupersedingSavePoint = supersedingPoint,
+                RoomNoun = ancient ? AncientBonus : state.BaseRoom is EventRoom ? "event" : "combat",
             };
-            RunStorage.SaveRefightRestorePoint(point);
-            _refightPoint = point;
-            _refightPointLoaded = true;
+            RunStorage.SaveRoomEntryRestorePoint(point);
+            _roomEntryPoint = point;
+            _roomEntryPointLoaded = true;
 
             CoreMain.LogDebug(
-                $"RoomResetter: kept room-entry save for a refight (run={runId}, [{recordPoint}] -> [{victoryPoint}])");
+                $"RoomResetter: kept room-entry save for {(ancient ? "re-picking the ancient bonus" : "a refight")} (run={runId}, [{recordPoint}] -> [{supersedingPoint}])");
         }
         catch (Exception e)
         {
-            ForgetRefightPoint();
-            CoreMain.Logger.Error($"RoomResetter: refight capture failed: {e}");
+            ForgetRoomEntryPoint();
+            CoreMain.Logger.Error($"RoomResetter: room-entry capture failed: {e}");
         }
     }
 
-    private static RefightRestorePoint? _refightPoint;
-    private static bool _refightPointLoaded;
+    private static RoomEntryRestorePoint? _roomEntryPoint;
+    private static bool _roomEntryPointLoaded;
 
     /// <summary>
     /// The kept room-entry save, if the game is still on the victory save it
     /// was kept at. Stale points are deleted.
     /// </summary>
-    private static RefightRestorePoint? FindRefightPoint(RunManager run)
+    private static RoomEntryRestorePoint? FindRoomEntryPoint(RunManager run)
     {
-        if (!_refightPointLoaded)
+        if (!_roomEntryPointLoaded)
         {
-            _refightPoint = RunStorage.LoadRefightRestorePoint();
-            _refightPointLoaded = true;
+            _roomEntryPoint = RunStorage.LoadRoomEntryRestorePoint();
+            _roomEntryPointLoaded = true;
         }
 
-        var point = _refightPoint;
+        var point = _roomEntryPoint;
         if (point == null) return null;
 
         if (SaveManager.Instance.CurrentProfileId != point.ProfileId
             || run._startTime != point.GameStartTime)
         {
-            ForgetRefightPoint();
+            ForgetRoomEntryPoint();
             return null;
         }
 
@@ -483,20 +517,20 @@ public static class RoomResetter
         var (snapshotRunId, snapshotPoint) = RunTracker.CurrentRunSaveSnapshotPoint;
         if (snapshotRunId == null) return null;
 
-        if (snapshotRunId != point.RunId || snapshotPoint != point.VictorySavePoint)
+        if (snapshotRunId != point.RunId || snapshotPoint != point.SupersedingSavePoint)
         {
-            ForgetRefightPoint();
+            ForgetRoomEntryPoint();
             return null;
         }
 
         return point;
     }
 
-    private static void ForgetRefightPoint()
+    private static void ForgetRoomEntryPoint()
     {
-        RunStorage.DeleteRefightRestorePoint();
-        _refightPoint = null;
-        _refightPointLoaded = true;
+        RunStorage.DeleteRoomEntryRestorePoint();
+        _roomEntryPoint = null;
+        _roomEntryPointLoaded = true;
     }
 
     /// <summary>
@@ -653,12 +687,17 @@ public static class RoomResetter
             history._saveStore.DeleteFile(entry);
     }
 
+    /// <summary>The noun for an Ancient's offer, both before and after it is picked.</summary>
+    internal const string AncientBonus = "ancient bonus";
+
     private const string FromTheStart =
         "replays it from the start, undoing everything you did here";
     private const string ToTheRewardScreen =
         "replays the reward screen, so you can pick again";
     private const string AfterItResolved =
         "replays from just after it resolved";
+    private const string RepickTheBonus =
+        "brings the choice back, undoing the bonus you picked";
     private const string RefightTheCombat =
         "replays the fight from the start, undoing the win and its rewards";
     private const string RefightTheEvent =
@@ -693,29 +732,38 @@ public static class RoomResetter
             SerializableRun save;
             DeathRestorePoint? death = null;
             ProgressState? progressBeforeDeath = null;
-            RefightRestorePoint? refight = null;
+            RoomEntryRestorePoint? roomEntry = null;
             ProgressState? progressBeforeWin = null;
-            if (kind == RestartKind.Refight)
+            if (kind == RestartKind.RoomEntry)
             {
-                refight = RunManager.Instance == null ? null : FindRefightPoint(RunManager.Instance);
-                if (refight == null)
+                roomEntry = RunManager.Instance == null ? null : FindRoomEntryPoint(RunManager.Instance);
+                if (roomEntry == null)
                 {
-                    CoreMain.Logger.Error("RoomResetter: room-entry save for the refight is gone; nothing changed");
+                    CoreMain.Logger.Error("RoomResetter: kept room-entry save is gone; nothing changed");
                     return;
                 }
 
-                var keptRun = SaveManager.FromJson<SerializableRun>(refight.RunSave);
-                var keptProgress = SaveManager.FromJson<SerializableProgress>(refight.Progress);
-                if (!keptRun.Success || keptRun.SaveData == null
-                    || !keptProgress.Success || keptProgress.SaveData == null)
+                var keptRun = SaveManager.FromJson<SerializableRun>(roomEntry.RunSave);
+                if (!keptRun.Success || keptRun.SaveData == null)
                 {
                     CoreMain.Logger.Error(
-                        $"RoomResetter: room-entry save unreadable (run={keptRun.Status}, progress={keptProgress.Status}); nothing changed");
+                        $"RoomResetter: room-entry save unreadable ({keptRun.Status}); nothing changed");
                     return;
                 }
 
                 save = keptRun.SaveData;
-                progressBeforeWin = ProgressState.FromSerializable(keptProgress.SaveData, new DeserializationContext());
+                if (roomEntry.Progress != null)
+                {
+                    var keptProgress = SaveManager.FromJson<SerializableProgress>(roomEntry.Progress);
+                    if (!keptProgress.Success || keptProgress.SaveData == null)
+                    {
+                        CoreMain.Logger.Error(
+                            $"RoomResetter: progress kept with the room-entry save unreadable ({keptProgress.Status}); nothing changed");
+                        return;
+                    }
+
+                    progressBeforeWin = ProgressState.FromSerializable(keptProgress.SaveData, new DeserializationContext());
+                }
             }
             else if (kind == RestartKind.UndoDeath)
             {
@@ -764,7 +812,7 @@ public static class RoomResetter
             string from = kind switch
             {
                 RestartKind.UndoDeath => "pre-death save",
-                RestartKind.Refight => "room-entry save kept at victory",
+                RestartKind.RoomEntry => "kept room-entry save",
                 _ => "run save",
             };
             CoreMain.Logger.Info(
@@ -782,19 +830,19 @@ public static class RoomResetter
             var fadeOutMs = phase.ElapsedMilliseconds; phase.Restart();
 
             // Rewind SpireLens' own record to the point the save describes —
-            // room entry, or just after a won fight / finished Ancient when the
-            // save holds a pre-finished room. Deliberately here: every path that can abort with the
+            // room entry, or just after a won fight when the save on disk holds
+            // a pre-finished room. Deliberately here: every path that can abort with the
             // live run untouched is above, and CleanUp below is the point of no
             // return, so the record and the game commit to the rewind together.
             bool rewound = kind switch
             {
                 RestartKind.UndoDeath =>
                     RunTracker.RollBackEndedRunToLastRunSave(death!.RunId, $"{roomNoun} restart after death"),
-                RestartKind.Refight => RunTracker.RollBackToRefightPoint(
-                    refight!.RunId,
-                    refight.RecordSnapshot,
-                    refight.RecordSavePoint,
-                    $"{roomNoun} refight"),
+                RestartKind.RoomEntry => RunTracker.RollBackToRoomEntry(
+                    roomEntry!.RunId,
+                    roomEntry.RecordSnapshot,
+                    roomEntry.RecordSavePoint,
+                    $"{roomNoun} restart from room entry"),
                 _ => RunTracker.RollBackToLastRunSave($"{roomNoun} restart"),
             };
             if (!rewound)
@@ -812,9 +860,9 @@ public static class RoomResetter
             // Likewise the game's own count of the win: the fight's encounter
             // and enemy wins went into progress after the victory save, and
             // winning the refight counts them again.
-            if (refight != null)
+            if (progressBeforeWin != null)
             {
-                SaveManager.Instance.Progress = progressBeforeWin!;
+                SaveManager.Instance.Progress = progressBeforeWin;
                 SaveManager.Instance.SaveProgressFile();
             }
             var rollBackMs = phase.ElapsedMilliseconds; phase.Restart();
@@ -834,12 +882,12 @@ public static class RoomResetter
             var setUpMs = phase.ElapsedMilliseconds; phase.Restart();
 
             // SetUpSavedSingleplayer has written the run save back to disk, so
-            // the death (or the win) is undone for good; any later restart is
+            // the death (or the win, or the pick) is undone for good; any later restart is
             // the ordinary kind.
             if (death != null)
                 ForgetDeathRestorePoint();
-            if (refight != null)
-                ForgetRefightPoint();
+            if (roomEntry != null)
+                ForgetRoomEntryPoint();
 
             game.ReactionContainer.InitializeNetworking(new NetSingleplayerGameService());
 

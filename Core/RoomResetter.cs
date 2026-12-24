@@ -332,6 +332,25 @@ public static class RoomResetter
     }
 
     /// <summary>
+    /// Restart the fight in progress and replay <paramref name="rewind"/>'s
+    /// inputs before showing it again (<see cref="CombatRewinder"/>).
+    /// </summary>
+    internal static bool RequestRewind(CombatRewinder.Session rewind, string source)
+    {
+        var availability = Describe();
+        if (availability is not { CanRestart: true, Kind: RestartKind.Room, RoomNoun: "combat" })
+        {
+            CoreMain.Logger.Info(
+                $"RoomResetter: rewind refused ({availability.BlockedReason ?? availability.RoomNoun}, source={source})");
+            return false;
+        }
+
+        _restartInProgress = true;
+        TaskHelper.RunSafely(RestartAsync("combat", RestartKind.Room, source, rewind));
+        return true;
+    }
+
+    /// <summary>
     /// Whether the fight just won can be fought again, and what that replays.
     ///
     /// <see cref="Describe"/> can only replay the save on disk, and a victory
@@ -722,8 +741,10 @@ public static class RoomResetter
             || here.HasRoomOfType(RoomType.Boss);
     }
 
-    private static async Task RestartAsync(string roomNoun, RestartKind kind, string source)
+    private static async Task RestartAsync(
+        string roomNoun, RestartKind kind, string source, CombatRewinder.Session? rewind = null)
     {
+        bool rewindFailed = false;
         try
         {
             // Read and deserialize BEFORE any teardown. A missing or corrupt
@@ -828,6 +849,11 @@ public static class RoomResetter
             NAudioManager.Instance?.StopMusic();
             await game.Transition.FadeOut(FadeOutSeconds);
             var fadeOutMs = phase.ElapsedMilliseconds; phase.Restart();
+            if (rewind != null)
+            {
+                CoreMain.Logger.Info($"RoomResetter: this restart is a rewind ({rewind.Describe()})");
+                rewind.Begin();
+            }
 
             // Rewind SpireLens' own record to the point the save describes —
             // room entry, or just after a won fight when the save on disk holds
@@ -896,6 +922,13 @@ public static class RoomResetter
             await game.LoadRun(runState, save.PreFinishedRoom);
             var loadRunMs = phase.ElapsedMilliseconds; phase.Restart();
 
+            if (rewind != null)
+            {
+                rewindFailed = await rewind.ReplayAsync() == CombatRewinder.Outcome.NeedsCleanRestart;
+                rewind.End();
+                phase.Restart();
+            }
+
             await game.Transition.FadeIn(FadeInSeconds);
             var fadeInMs = phase.ElapsedMilliseconds;
 
@@ -910,7 +943,13 @@ public static class RoomResetter
         }
         finally
         {
+            // Again for every path that left early; ending twice is harmless.
+            rewind?.End();
             _restartInProgress = false;
         }
+
+        // The replay ran into a choice the player never made. Answering it for
+        // them would put it in their stats, so start the fight over instead.
+        if (rewindFailed) Request("rewind that could not be completed");
     }
 }

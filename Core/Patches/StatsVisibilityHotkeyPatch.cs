@@ -77,6 +77,14 @@ public static class StatsVisibilityHotkeyPatch
             var inputManager = NInputManager.Instance;
             if (inputManager == null) return;
 
+            // A rewind is replaying the fight behind its cover; a stray press
+            // would add an input the player never made.
+            if (CombatRewinder.IsRunning)
+            {
+                inputManager.GetViewport()?.SetInputAsHandled();
+                return;
+            }
+
             if (RunHistoryDeckViewer.HandleInput(evt))
             {
                 inputManager.GetViewport()?.SetInputAsHandled();

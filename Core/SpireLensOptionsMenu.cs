@@ -64,6 +64,11 @@ public static class SpireLensOptionsMenu
 
     private static readonly Dictionary<int, ToggleRow> ToggleRows = new();
     private static readonly Dictionary<int, Action> RowActions = new();
+    private static Button? _undoButton;
+    private static int _undoIndex = -1;
+    private static Button? _restartTurnButton;
+    private static int _restartTurnIndex = -1;
+    private static bool _restartTurnArmed;
     private static Button? _restartRoomButton;
     private static int _restartRoomIndex = -1;
     private static Button? _refightButton;
@@ -103,6 +108,8 @@ public static class SpireLensOptionsMenu
         RefreshToggleRows();
         _restartArmed = false;
         _refightArmed = false;
+        _restartTurnArmed = false;
+        RefreshRewindRows();
         RefreshRestartRoomRow();
         RefreshRefightRow();
         RefreshPotionHistoryRow();
@@ -132,6 +139,8 @@ public static class SpireLensOptionsMenu
         _layer.Visible = false;
         _restartArmed = false;
         _refightArmed = false;
+        _restartTurnArmed = false;
+        RefreshRewindRows();
         RefreshRestartRoomRow();
         RefreshRefightRow();
         CoreMain.Logger.Info($"SpireLens options menu closed ({source})");
@@ -183,6 +192,11 @@ public static class SpireLensOptionsMenu
         SelectionHighlights.Clear();
         ToggleRows.Clear();
         RowActions.Clear();
+        _undoButton = null;
+        _undoIndex = -1;
+        _restartTurnButton = null;
+        _restartTurnIndex = -1;
+        _restartTurnArmed = false;
         _restartRoomButton = null;
         _restartRoomIndex = -1;
         _refightButton = null;
@@ -320,6 +334,10 @@ public static class SpireLensOptionsMenu
         AddAction(rows, "Take over this run  —  play it yourself from here", OnTakeOverActivated);
 
         AddHeader(rows, "Practice");
+        _undoIndex = SelectableButtons.Count;
+        _undoButton = AddAction(rows, "Undo", OnUndoActivated);
+        _restartTurnIndex = SelectableButtons.Count;
+        _restartTurnButton = AddAction(rows, "Restart turn", OnRestartTurnActivated);
         _restartRoomIndex = SelectableButtons.Count;
         _restartRoomButton = AddAction(rows, "Restart this room", OnRestartRoomActivated);
         _refightIndex = SelectableButtons.Count;
@@ -333,6 +351,7 @@ public static class SpireLensOptionsMenu
         RefreshToggleRows();
         RefreshPotionHistoryRow();
         RefreshReplayRow();
+        RefreshRewindRows();
         RefreshRestartRoomRow();
         RefreshRefightRow();
         RefreshBuildTimeZoneRow();
@@ -659,6 +678,11 @@ public static class SpireLensOptionsMenu
             _restartArmed = false;
             RefreshRestartRoomRow();
         }
+        if (_restartTurnArmed && _selectedIndex != _restartTurnIndex)
+        {
+            _restartTurnArmed = false;
+            RefreshRewindRows();
+        }
         if (_refightArmed && _selectedIndex != _refightIndex)
         {
             _refightArmed = false;
@@ -714,6 +738,64 @@ public static class SpireLensOptionsMenu
                 highlight.Visible = false;
             }
         }
+    }
+
+    /// <summary>One press, no confirm: it gives up a single action, and it is meant to be repeated.</summary>
+    private static void OnUndoActivated()
+    {
+        if (!CombatRewinder.Describe(CombatRewindKind.Undo).CanRewind)
+        {
+            RefreshRewindRows();
+            return;
+        }
+
+        Close("undo button");
+        CombatRewinder.Request(CombatRewindKind.Undo, "options menu");
+    }
+
+    /// <summary>Two-step confirm, like the restart row: it gives up the whole turn.</summary>
+    private static void OnRestartTurnActivated()
+    {
+        if (!CombatRewinder.Describe(CombatRewindKind.Turn).CanRewind)
+        {
+            _restartTurnArmed = false;
+            RefreshRewindRows();
+            return;
+        }
+
+        if (!_restartTurnArmed)
+        {
+            _restartTurnArmed = true;
+            RefreshRewindRows();
+            return;
+        }
+
+        _restartTurnArmed = false;
+        Close("restart turn button");
+        CombatRewinder.Request(CombatRewindKind.Turn, "options menu");
+    }
+
+    /// <summary>Undo and restart turn are only shown during a fight.</summary>
+    private static void RefreshRewindRows()
+    {
+        RefreshRewindRow(_undoButton, _undoIndex, CombatRewinder.Describe(CombatRewindKind.Undo), "Undo", armed: false);
+        var turn = CombatRewinder.Describe(CombatRewindKind.Turn);
+        if (!turn.CanRewind) _restartTurnArmed = false;
+        RefreshRewindRow(_restartTurnButton, _restartTurnIndex, turn,
+            turn.CanRewind ? $"Restart turn {turn.Turn}" : "Restart turn", _restartTurnArmed);
+    }
+
+    private static void RefreshRewindRow(
+        Button? button, int index, CombatRewindAvailability availability, string what, bool armed)
+    {
+        if (button == null || !GodotObject.IsInstanceValid(button)) return;
+        if (IsSelectableRowIndex(index)) SelectableRows[index].Visible = availability.InCombat;
+        button.Text = !availability.CanRewind ? $"{what}  —  unavailable ({availability.BlockedReason})"
+            : armed ? $"{what}  —  select again to confirm"
+            : $"{what}  —  {availability.Note}";
+        button.Modulate = !availability.CanRewind ? UnavailableColor
+            : armed ? new Color(1f, 0.68f, 0.4f)
+            : new Color(1f, 1f, 1f);
     }
 
     /// <summary>

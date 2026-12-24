@@ -29,13 +29,16 @@ Workshop unless Nelson asks for it** (2026-12-20: "no workshop until i ask").
 home-sync is dead, so nothing delivers a release: install it on this PC yourself in the same
 session. Copy the release zips into the game's `mods\SpireLens` and `mods\BaseLib`; move a DLL the
 running game has locked to `.old` first. Then hot-reload Core.
+**Releases are Linux only** (Nelson, 2026-12-24: no PC runs Windows any more). The mod's zips keep
+their `-windows` names, since the same files work on Linux, and are signed as before: a PC reads the
+certificate as `~/.local/lib/openbao/README.txt` says. There is no Windows `spirelens-db`.
 **`spirelens-db` gets a new version only when its code changes** (Nelson, 2026-12-21). Take the
-version V that the last release's `spirelens-db-windows-amd64.exe` reports (`--version`; it can be
+version V that the last release's `spirelens-db-linux-amd64` reports (`--version`; it can be
 older than that release) and run `git diff --quiet V HEAD -- src Cargo.toml Cargo.lock .cargo`. No
-difference: don't build it; attach that same exe, byte for byte, to the new release. Otherwise build
-and sign it as the new `v0.5.N`. Run the same check from the version installed on this PC, and
-install only on a difference: put the exe in `C:\Program Files\packages\spirelens-db\<its version>`
-and repoint the `current` junction, which needs an elevated shell. The kb is
+difference: don't build it; attach that same file, byte for byte, to the new release. Otherwise build
+it as the new `v0.5.N`, with `VERSION`, `GITHUB_REPOSITORY`, `GITHUB_SERVER_URL` and `BUILD_TIME`
+(Unix seconds) set, which it stamps into itself. Run the same check from the version installed on
+this PC, and install only on a difference, as `~/.local/bin/spirelens-db`. The kb is
 `genesis kb search <words>` (genesis is on PATH at `D:\Programs\genesis`).
 
 ## Non-negotiables that are easy to get backwards

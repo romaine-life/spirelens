@@ -71,6 +71,8 @@
              will sweep it in and we'd get duplicate type definitions. -->
         <Compile Remove="Core/**" />
         <Compile Remove="Tests/**" />
+        <!-- Holds the fetched logline checkout, tests included; FetchLogline adds the files it needs. -->
+        <Compile Remove="obj/**" />
         <Compile Remove="SpireLens/**" />
         <Compile Remove="materials/**" />
         <Compile Remove="shaders/**" />

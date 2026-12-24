@@ -151,28 +151,47 @@ pub fn read_dir_err(dir: &str, e: &std::io::Error) -> String {
 
 // ------------------------------------------------------------------ paths
 
-/// GameDataDir is %APPDATA%\SlayTheSpire2 (Godot's user:// root for the game).
+/// Godot's user:// root for the game: %APPDATA%\SlayTheSpire2 on Windows,
+/// ~/.local/share/SlayTheSpire2 on Linux.
 pub fn game_data_dir() -> String {
     let mut base = std::env::var("APPDATA").unwrap_or_default();
     if base.is_empty() {
-        base = user_config_dir().unwrap_or_default();
+        base = user_data_dir(
+            std::env::var("XDG_DATA_HOME").ok(),
+            std::env::var("HOME").ok(),
+        )
+        .unwrap_or_default();
     }
     gopath::join(&[&base, "SlayTheSpire2"])
 }
 
-/// os.UserConfigDir.
-fn user_config_dir() -> Option<String> {
+/// Where Godot keeps user data off Windows: $XDG_DATA_HOME when it is an absolute path, else
+/// ~/.local/share. Not the config folder: the game never writes there.
+fn user_data_dir(xdg_data_home: Option<String>, home: Option<String>) -> Option<String> {
     if cfg!(windows) {
         return None; // %AppData%, which was just read and is empty
     }
-    if let Ok(x) = std::env::var("XDG_CONFIG_HOME")
-        && !x.is_empty()
-    {
-        return x.starts_with('/').then_some(x);
+    if let Some(x) = xdg_data_home.filter(|x| x.starts_with('/')) {
+        return Some(x);
     }
-    match std::env::var("HOME") {
-        Ok(h) if !h.is_empty() => Some(format!("{h}/.config")),
-        _ => None,
+    home.filter(|h| !h.is_empty())
+        .map(|h| format!("{h}/.local/share"))
+}
+
+#[cfg(all(test, not(windows)))]
+mod data_dir_tests {
+    use super::user_data_dir;
+
+    #[test]
+    fn game_data_is_where_godot_writes_it() {
+        let s = |v: &str| Some(v.to_string());
+        assert_eq!(user_data_dir(None, s("/home/n")), s("/home/n/.local/share"));
+        assert_eq!(user_data_dir(s("/data"), s("/home/n")), s("/data"));
+        assert_eq!(
+            user_data_dir(s("relative"), s("/home/n")),
+            s("/home/n/.local/share")
+        );
+        assert_eq!(user_data_dir(s(""), None), None);
     }
 }
 

@@ -1,5 +1,6 @@
-//! What the page needs from Windows: Steam's folder from the registry, a folder change
-//! notification that a closed connection can stop, and Ctrl+C stopping the server cleanly.
+//! What the page needs from the OS (Windows or Linux): Steam's folder from the Windows
+//! registry, a folder change notification that a closed connection can stop, and Ctrl+C
+//! stopping the server cleanly.
 
 /// HKCU\Software\Valve\Steam\SteamPath, as Sts2PathDiscovery.props reads it.
 #[cfg(windows)]
@@ -72,7 +73,7 @@ pub struct Stop {
     #[cfg(windows)]
     event: std::sync::Arc<Handle>,
     #[cfg(not(windows))]
-    flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    event: std::sync::Arc<std::os::fd::OwnedFd>,
 }
 
 #[cfg(windows)]
@@ -112,8 +113,12 @@ impl Stop {
         }
         #[cfg(not(windows))]
         {
+            use std::os::fd::{FromRawFd, OwnedFd};
+            // SAFETY: a new eventfd, owned here once it is known to be valid.
+            let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
+            assert!(fd >= 0, "eventfd: {}", std::io::Error::last_os_error());
             Stop {
-                flag: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+                event: std::sync::Arc::new(unsafe { OwnedFd::from_raw_fd(fd) }),
             }
         }
     }
@@ -125,7 +130,15 @@ impl Stop {
             windows_sys::Win32::System::Threading::SetEvent(self.event.0);
         }
         #[cfg(not(windows))]
-        self.flag.store(true, std::sync::atomic::Ordering::SeqCst);
+        {
+            use std::os::fd::AsRawFd;
+            let one = 1u64;
+            // SAFETY: writes eight bytes to an eventfd that lives as long as self. It is never
+            // read, so it stays signaled, like the manual-reset event on Windows.
+            unsafe {
+                libc::write(self.event.as_raw_fd(), (&raw const one).cast(), 8);
+            }
+        }
     }
 }
 
@@ -181,10 +194,53 @@ pub fn watch_dir(dir: &str, stop: &Stop, mut changed: impl FnMut()) -> Result<()
     }
 }
 
-/// Off Windows there is no watch (the game, and so the play-now consumer, only runs there).
+/// The same on Linux: it blocks on inotify together with the stop event.
 #[cfg(not(windows))]
-pub fn watch_dir(_dir: &str, _stop: &Stop, _changed: impl FnMut()) -> Result<(), String> {
-    Err("directory watching is only implemented on Windows".to_string())
+pub fn watch_dir(dir: &str, stop: &Stop, mut changed: impl FnMut()) -> Result<(), String> {
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+    crate::rundb::mkdir_all(dir)?;
+    let err = |e: std::io::Error| format!("watch {dir}: {}", crate::rundb::os_text(&e));
+    let path = std::ffi::CString::new(dir).map_err(|e| format!("watch {dir}: {e}"))?;
+    // SAFETY: a new inotify descriptor, owned (and so closed on every path out) once valid.
+    let raw = unsafe { libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK) };
+    if raw < 0 {
+        return Err(err(std::io::Error::last_os_error()));
+    }
+    let note = unsafe { OwnedFd::from_raw_fd(raw) };
+    let mask = libc::IN_CREATE
+        | libc::IN_DELETE
+        | libc::IN_MOVED_FROM
+        | libc::IN_MOVED_TO
+        | libc::IN_MODIFY
+        | libc::IN_CLOSE_WRITE;
+    // SAFETY: path is a NUL-terminated string that outlives the call.
+    if unsafe { libc::inotify_add_watch(note.as_raw_fd(), path.as_ptr(), mask) } < 0 {
+        return Err(err(std::io::Error::last_os_error()));
+    }
+    let poll_in = |fd| libc::pollfd {
+        fd,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let mut fds = [poll_in(note.as_raw_fd()), poll_in(stop.event.as_raw_fd())];
+    let mut buf = [0u8; 4096];
+    loop {
+        // SAFETY: both descriptors outlive the wait, and the count matches the array.
+        if unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) } < 0 {
+            let e = std::io::Error::last_os_error();
+            if e.kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(err(e));
+        }
+        if fds[1].revents != 0 {
+            return Ok(());
+        }
+        // Only that something changed matters, so the events are drained unread.
+        // SAFETY: reads at most buf's length into buf.
+        while unsafe { libc::read(note.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) } > 0 {}
+        changed();
+    }
 }
 
 static INTERRUPTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -219,7 +275,80 @@ pub fn on_interrupt(addr: std::net::SocketAddr) {
     }
 }
 
+/// The write end of the pipe the signal handler wakes the server through.
+#[cfg(not(windows))]
+static SIGNAL_PIPE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+
+/// Ctrl+C (SIGINT) and SIGTERM on Linux. A signal handler may do almost nothing safely, so it
+/// only writes to a pipe; a thread waiting on that pipe wakes the accept loop.
 #[cfg(not(windows))]
 pub fn on_interrupt(addr: std::net::SocketAddr) {
-    let _ = WAKE.set(addr);
+    use std::sync::atomic::Ordering::SeqCst;
+    extern "C" fn handler(_: libc::c_int) {
+        // SAFETY: write is async-signal-safe, and the pipe is never closed.
+        unsafe {
+            libc::write(SIGNAL_PIPE.load(SeqCst), [1u8].as_ptr().cast(), 1);
+        }
+    }
+    if WAKE.set(addr).is_err() {
+        return;
+    }
+    let mut ends = [0 as libc::c_int; 2];
+    // SAFETY: pipe2 fills the two descriptors; the handler only touches a static.
+    unsafe {
+        if libc::pipe2(ends.as_mut_ptr(), libc::O_CLOEXEC) != 0 {
+            return; // the default action still ends the process
+        }
+        SIGNAL_PIPE.store(ends[1], SeqCst);
+        let h = handler as extern "C" fn(libc::c_int);
+        libc::signal(libc::SIGINT, h as libc::sighandler_t);
+        libc::signal(libc::SIGTERM, h as libc::sighandler_t);
+    }
+    std::thread::spawn(move || {
+        let mut b = [0u8; 1];
+        loop {
+            // SAFETY: reads one byte into b.
+            let n = unsafe { libc::read(ends[0], b.as_mut_ptr().cast(), 1) };
+            if n == 1 {
+                break;
+            }
+            if n == 0 || std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+                return;
+            }
+        }
+        INTERRUPTED.store(true, SeqCst);
+        let _ = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(1));
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    #[test]
+    fn watch_reports_a_change_and_stops() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().to_str().unwrap().to_string();
+        let stop = Stop::new();
+        let (tx, rx) = mpsc::channel();
+        let (done_tx, done_rx) = mpsc::channel();
+        let watch_stop = stop.clone();
+        let watched = path.clone();
+        std::thread::spawn(move || {
+            let r = watch_dir(&watched, &watch_stop, || {
+                let _ = tx.send(());
+            });
+            let _ = done_tx.send(r);
+        });
+        // The watch starts on its own thread: write until it answers.
+        let seen = (0..100).any(|i| {
+            std::fs::write(dir.path().join(format!("{i}.json")), b"x").unwrap();
+            rx.recv_timeout(Duration::from_millis(100)).is_ok()
+        });
+        assert!(seen, "no change was reported");
+        stop.stop();
+        assert_eq!(done_rx.recv_timeout(Duration::from_secs(5)), Ok(Ok(())));
+    }
 }

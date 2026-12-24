@@ -115,6 +115,21 @@ When inspecting `mods/`, treat any non-(SpireLens|SpirePad|BaseLib|SpireLensMcp)
   - prefer empirical results over intent text
   - be explicit when attribution is heuristic, pooled, contributor-ledger based, or case-specific
 
+## Linux
+
+The game has a native Linux build. The mod DLLs are the same on both systems; build and
+deploy with the same `dotnet build` commands from the checkout.
+
+- Packages (Ubuntu): `build-essential dotnet-sdk-10.0 cargo wl-clipboard xclip`.
+- `Sts2PathDiscovery.props` finds the game in Steam's own folder (`~/.steam/steam` or
+  `~/.local/share/Steam`). For another Steam library, pass `-p:Sts2Path=<game folder>`.
+- `%APPDATA%\SlayTheSpire2` is `~/.local/share/SlayTheSpire2`; the loader's diag log is
+  in `/tmp`.
+- `spirelens-db`: `cargo build --release`, then install the binary as
+  `~/.local/bin/spirelens-db`. The mod looks there as well as on PATH, because Steam runs
+  the game with a PATH of its own.
+- GameInput is Windows-only, so R3 comes from Godot's joypad input alone.
+
 ## Useful Commands
 
 - Deploy Core to the live game (the build's post-build target copies

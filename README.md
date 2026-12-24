@@ -124,8 +124,9 @@ elements remain normally hoverable. Every SpireLens panel keeps
 a camera button in the same header position so pinning never changes the
 tooltip's measured size. Once pinned, that button captures the selected card or
 relic together with its complete native and SpireLens tooltip set in their exact
-visible arrangement, then places that viewport crop directly on the Windows
-clipboard without a temporary file or external process. Clicking that button
+visible arrangement, then places that viewport crop directly on the
+clipboard without a temporary file (on Linux through `wl-copy` or `xclip`, one of
+which must be installed). Clicking that button
 preserves the pin; any other mouse click or wheel
 action, key press, or controller action removes the pin and continues to the
 game normally.

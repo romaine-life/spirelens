@@ -112,7 +112,7 @@ commands:
   backup             copy recordings, stat records and a daily database snapshot to the NAS
   version            print the release this build is
 
-defaults (from %APPDATA%):
+defaults (from the game's data folder):
   --db              {}
   --replays         {}
   --spirelens-runs  {}

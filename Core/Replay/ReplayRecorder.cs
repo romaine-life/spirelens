@@ -160,6 +160,7 @@ public static class ReplayRecorder
             UnsubscribeRunObjectsLocked();
             UnsubscribeUiLocked();
             _pendingSelection = null;
+            QueuedInputSeqs.Clear();
             _session?.Dispose();
             _session = null;
         }
@@ -716,7 +717,56 @@ public static class ReplayRecorder
             if (!TryEmitActionDecisionLocked(session, action, net, data))
                 session.Append(ReplayFormat.EvAction, Context(), data);
 
-            if (playerDriven) action.BeforeCancelled += OnActionCancelled;
+            if (playerDriven)
+            {
+                action.BeforeCancelled += OnActionCancelled;
+                QueuedInputSeqs[action] = session.LastSeq;
+            }
+        }
+    });
+
+    // Seq of each player input logged as queued that has not started yet.
+    private static readonly Dictionary<GameAction, long> QueuedInputSeqs = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>A point in the recording an undo can return to.</summary>
+    internal sealed record RewindMark(string RecordingDir, long ToSeq, IReadOnlyList<long> DropSeqs);
+
+    /// <summary>
+    /// The recording just before <paramref name="starting"/> takes effect. The
+    /// input itself was logged when it was queued, and so may be later ones,
+    /// ahead of results of earlier ones; the mark lists them.
+    /// </summary>
+    internal static RewindMark? MarkForRewind(GameAction starting)
+    {
+        RewindMark? mark = null;
+        Guard(nameof(MarkForRewind), () =>
+        {
+            lock (_lock)
+            {
+                var session = LiveSessionLocked();
+                if (session == null) return;
+                mark = new RewindMark(session.Dir, session.LastSeq, QueuedInputSeqs.Values.OrderBy(s => s).ToList());
+                QueuedInputSeqs.Remove(starting);
+            }
+        });
+        return mark;
+    }
+
+    /// <summary>The player undid everything since <paramref name="mark"/>.</summary>
+    internal static void RecordRewind(RewindMark mark, string reason) => Guard(nameof(RecordRewind), () =>
+    {
+        lock (_lock)
+        {
+            QueuedInputSeqs.Clear();
+            _pendingSelection = null;
+            var session = LiveSessionLocked();
+            if (session == null || session.Dir != mark.RecordingDir) return;
+            session.Append(ReplayFormat.EvRewind, Context(), new Dictionary<string, object?>
+            {
+                ["reason"] = reason == nameof(CombatUndoKind.Turn) ? "restart_turn" : "undo",
+                ["to_seq"] = mark.ToSeq,
+                ["drop_seqs"] = mark.DropSeqs,
+            });
         }
     });
 
@@ -738,6 +788,7 @@ public static class ReplayRecorder
         action.BeforeCancelled -= OnActionCancelled;
         lock (_lock)
         {
+            QueuedInputSeqs.Remove(action);
             LiveSessionLocked()?.Append(ReplayFormat.EvActionResult, Context(), new Dictionary<string, object?>
             {
                 ["action_id"] = action.Id,

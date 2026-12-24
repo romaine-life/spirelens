@@ -17,6 +17,7 @@ use crate::gojson::{self, Kind, Val};
 
 pub const EV_SAVE_POINT: &str = "save_point";
 pub const EV_LOAD: &str = "load";
+pub const EV_REWIND: &str = "rewind";
 pub const EV_COMBAT_REPLAY_FILE: &str = "combat_replay_file";
 pub const EV_RUN_END: &str = "run_end";
 #[cfg(test)]
@@ -38,6 +39,8 @@ pub struct LogEntry {
     pub snapshot: Option<String>,
     /// data.dseq, the linked decision record.
     pub dseq: Option<i64>,
+    /// data.to_seq and data.drop_seqs of a rewind.
+    pub rewind: Option<(i64, Vec<i64>)>,
     /// Envelope "t".
     pub t: String,
     /// Envelope "floor".
@@ -118,6 +121,16 @@ pub fn parse_envelope(line: &[u8]) -> Option<LogEntry> {
         entry.key = raw_string(data.get("key"));
         entry.snapshot = raw_string(data.get("snapshot"));
         entry.dseq = raw_int64(data.get("dseq"), trimmed);
+        if let Some(to_seq) = raw_int64(data.get("to_seq"), trimmed) {
+            let drop = match data.get("drop_seqs").map(|v| &v.kind) {
+                Some(Kind::Arr(items)) => items
+                    .iter()
+                    .filter_map(|v| raw_int64(Some(&v), trimmed))
+                    .collect(),
+                _ => Vec::new(),
+            };
+            entry.rewind = Some((to_seq, drop));
+        }
     }
     Some(entry)
 }
@@ -196,6 +209,9 @@ impl Timeline {
 /// happen in the surviving timeline: it is cut (kept as a Branch) and the path continues from
 /// that save point. A load whose key never appeared on the path starts a new unanchored root.
 /// The load itself always joins the path.
+///
+/// A rewind is an undo during a fight, with no save involved: it cuts everything after its
+/// to_seq, plus the inputs in drop_seqs, queued before that point but not in effect by then.
 pub fn build_canonical_timeline(log: &[LogEntry]) -> Timeline {
     let mut ordered: Vec<&LogEntry> = log.iter().collect();
     ordered.sort_by_key(|e| e.seq);
@@ -236,6 +252,21 @@ pub fn build_canonical_timeline(log: &[LogEntry]) -> Timeline {
                         path.clear();
                     }
                 }
+            }
+        }
+        if entry.typ == EV_REWIND
+            && let Some((to_seq, drop)) = &entry.rewind
+        {
+            let (undone, kept): (Vec<&LogEntry>, Vec<&LogEntry>) = path
+                .iter()
+                .partition(|e| e.seq > *to_seq || drop.contains(&e.seq));
+            if !undone.is_empty() {
+                branches.push(Branch {
+                    anchor_seq: Some(*to_seq),
+                    load_seq: entry.seq,
+                    abandoned_seqs: undone.iter().map(|e| e.seq).collect(),
+                });
+                path = kept;
             }
         }
         path.push(entry);
@@ -464,6 +495,26 @@ mod tests {
                 abandoned_seqs: vec![1, 2]
             }]
         );
+    }
+
+    // Timeline_RewindCutsTheUndoneInput_AndKeepsWhatHadAlreadyHappened: input 3 was queued
+    // while 2 was still playing, so 2's choice (4) comes after it and must survive.
+    #[test]
+    fn timeline_rewind_cuts_queued_inputs_and_everything_after() {
+        let line = br#"{"seq":7,"type":"rewind","data":{"to_seq":4,"drop_seqs":[3]}}"#;
+        let log = [
+            e(1, EV_SAVE_POINT, Some("K1")),
+            e(2, EV_ACTION, None),
+            e(3, EV_ACTION, None),
+            e(4, EV_CHOICE, None),
+            e(5, "action_result", None),
+            e(6, "checksum", None),
+            parse_envelope(line).expect("rewind"),
+            e(8, EV_ACTION, None),
+        ];
+        let tl = build_canonical_timeline(&log);
+        assert_eq!(seqs(&tl), [1, 2, 4, 7, 8]);
+        assert_eq!(tl.branches[0].abandoned_seqs, [3, 5, 6]);
     }
 
     // The C# cut orders by seq first; a log read out of order must give the same answer.

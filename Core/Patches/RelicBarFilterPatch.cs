@@ -28,7 +28,8 @@ namespace SpireLens.Core.Patches;
 [HarmonyPatch(typeof(NRelicInventoryHolder), nameof(NRelicInventoryHolder._Ready))]
 public static class RelicBarFilterPatch
 {
-    private static readonly HashSet<RelicModel> ResolvedCombatRelics =
+    // An undo puts this back with the fight (CombatUndo.Roots).
+    internal static readonly HashSet<RelicModel> ResolvedCombatRelics =
         new(ReferenceEqualityComparer.Instance);
     private static bool _hooksInitialized;
     private static NMapScreen? _hookedMapScreen;

@@ -116,6 +116,21 @@ public static partial class RunTracker
 
     private static readonly object _lock = new();
 
+    /// <summary>
+    /// Everything this class remembers, for <see cref="CombatUndo"/> to put
+    /// back together with the fight. Hold <see cref="SnapshotLock"/> meanwhile.
+    /// The run-save snapshot stays out: it describes a file an undo does not touch.
+    /// </summary>
+    internal static readonly System.Reflection.FieldInfo[] SnapshotStatics = typeof(RunTracker)
+        .GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public
+            | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly)
+        .Where(f => !f.IsLiteral
+            && f.Name != nameof(SnapshotStatics)
+            && !f.Name.StartsWith("_runSaveSnapshot", StringComparison.Ordinal))
+        .ToArray();
+
+    internal static object SnapshotLock => _lock;
+
     // Co-op local-player scoping (#260). NetId of the player whose run we track.
     // Null => single-player OR local player unresolved: every guard ALLOWS, so
     // SP is byte-identical and a mis-detection can never disable tracking.

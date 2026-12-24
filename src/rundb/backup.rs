@@ -19,7 +19,12 @@ use crate::gotime;
 
 /// The user's Synology share (decided 2026-10-16). The UNC path, not the S: drive letter,
 /// so it works without the mapping.
+#[cfg(windows)]
 pub const DEFAULT_BACKUP_TO: &str = r"\\NelsonNAS\files\Games\SpireLens";
+/// The same share where the Linux PCs mount it. /mnt/files belongs to root, so with the share
+/// not mounted the backup reports "unreachable" instead of filling the local disk.
+#[cfg(not(windows))]
+pub const DEFAULT_BACKUP_TO: &str = "/mnt/files/Games/SpireLens";
 
 /// spirelens-db.json next to the database. Every field is optional.
 #[derive(Default, Debug)]
@@ -910,7 +915,9 @@ mod tests {
         };
         assert_eq!(
             format_backup_report(&r),
-            r"backup ok: 3 of 12 files copied (3.1 MB) to \\NelsonNAS\files\Games\SpireLens in 1.2s; database snapshot spirelens-2026-12-03.db.gz"
+            format!(
+                "backup ok: 3 of 12 files copied (3.1 MB) to {DEFAULT_BACKUP_TO} in 1.2s; database snapshot spirelens-2026-12-03.db.gz"
+            )
         );
     }
 }

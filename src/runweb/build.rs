@@ -113,9 +113,14 @@ pub fn find_game_install(explicit: &str) -> String {
     if let Some(p) = super::sys::steam_path_from_registry().filter(|p| !p.is_empty()) {
         roots.push(p);
     }
-    roots.push(r"C:\Program Files (x86)\Steam".to_string());
-    roots.push(r"C:\Program Files\Steam".to_string());
+    if cfg!(windows) {
+        roots.push(r"C:\Program Files (x86)\Steam".to_string());
+        roots.push(r"C:\Program Files\Steam".to_string());
+    }
     if let Some(home) = user_home_dir() {
+        // ~/.steam/steam is Steam's own link to its folder, wherever the package put it
+        // (Debian and Ubuntu use ~/.steam/debian-installation).
+        roots.push(gopath::join(&[&home, ".steam", "steam"]));
         roots.push(gopath::join(&[&home, ".local", "share", "Steam"]));
     }
     let mut seen = HashSet::new();

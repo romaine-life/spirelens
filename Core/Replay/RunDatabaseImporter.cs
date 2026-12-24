@@ -44,7 +44,8 @@ public static class RunDatabaseImporter
     private static CancellationTokenSource _cts = new();
     private static bool _missingLogged;
 
-    private const string ToolName = "spirelens-db.exe";
+    private static readonly string ToolName =
+        OperatingSystem.IsWindows() ? "spirelens-db.exe" : "spirelens-db";
 
     // The game inherits Steam's environment, which predates an install home-sync made
     // while Steam was running, so the user's PATH is also read fresh from the registry.
@@ -52,7 +53,13 @@ public static class RunDatabaseImporter
     {
         var process = Environment.GetEnvironmentVariable("PATH") ?? "";
         var user = Environment.GetEnvironmentVariable("PATH", EnvironmentVariableTarget.User) ?? "";
-        foreach (var entry in process.Split(Path.PathSeparator).Concat(Environment.ExpandEnvironmentVariables(user).Split(Path.PathSeparator)))
+        var entries = process.Split(Path.PathSeparator)
+            .Concat(Environment.ExpandEnvironmentVariables(user).Split(Path.PathSeparator));
+        // Steam starts Linux games in a container with its own PATH, but the home folder is shared.
+        if (!OperatingSystem.IsWindows())
+            entries = entries.Append(Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin"));
+        foreach (var entry in entries)
         {
             var dir = entry.Trim().Trim('"');
             if (dir.Length == 0) continue;

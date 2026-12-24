@@ -141,7 +141,7 @@ spirelens-db serve [--addr 127.0.0.1:8737] [--db path] [--replays dir]
                     [--playlists dir] [--game-dir dir] [--no-ingest]
 ```
 
-Default paths come from `%APPDATA%\SlayTheSpire2`:
+Default paths come from `%APPDATA%\SlayTheSpire2`, or `~/.local/share/SlayTheSpire2` on Linux:
 
 | flag | default |
 | --- | --- |
@@ -228,7 +228,8 @@ deleted.
 
 **Where it goes.** The default is `\\NelsonNAS\files\Games\SpireLens\`. It is
 the UNC path rather than the `S:` drive letter, so it works without the
-mapping. Precedence:
+mapping. On Linux the default is the same share at its mount,
+`/mnt/files/Games/SpireLens`. Precedence:
 
 1. `--backup-to <dir>` on the command line;
 2. `backup_to` in `spirelens-db.json` next to the database

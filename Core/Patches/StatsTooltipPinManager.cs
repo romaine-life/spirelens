@@ -792,7 +792,7 @@ internal static class StatsTooltipPinManager
 
             using (image)
             {
-                if (!WindowsImageClipboard.TrySetImage(
+                if (!ImageClipboard.TrySetImage(
                         image,
                         out var clipboardError))
                 {

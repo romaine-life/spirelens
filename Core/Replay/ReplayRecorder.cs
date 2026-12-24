@@ -8,6 +8,7 @@ using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Debug;
 using MegaCrit.Sts2.Core.DevConsole;
+using MegaCrit.Sts2.Core.Entities.Actions;
 using MegaCrit.Sts2.Core.Entities.Merchant;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Entities.Players;
@@ -714,18 +715,19 @@ public static class ReplayRecorder
             }
 
             EnsureUiSubscriptionsLocked();
-            if (!TryEmitActionDecisionLocked(session, action, net, data))
-                session.Append(ReplayFormat.EvAction, Context(), data);
+            long seq = TryEmitActionDecisionLocked(session, action, net, data)
+                ?? session.Append(ReplayFormat.EvAction, Context(), data);
 
             if (playerDriven)
             {
                 action.BeforeCancelled += OnActionCancelled;
-                QueuedInputSeqs[action] = session.LastSeq;
+                QueuedInputSeqs[action] = seq;
             }
         }
     });
 
-    // Seq of each player input logged as queued that has not started yet.
+    // Seq of each player input logged as queued. Entries leave when the input
+    // finishes or is cancelled; MarkForRewind goes by the input's own state.
     private static readonly Dictionary<GameAction, long> QueuedInputSeqs = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>A point in the recording an undo can return to.</summary>
@@ -745,6 +747,11 @@ public static class ReplayRecorder
             {
                 var session = LiveSessionLocked();
                 if (session == null) return;
+                // Any other input that has started, a map move or a relic pick
+                // included, happened, and an undo must leave it alone.
+                foreach (var started in QueuedInputSeqs.Keys
+                    .Where(a => !ReferenceEquals(a, starting) && a.State != GameActionState.WaitingForExecution).ToList())
+                    QueuedInputSeqs.Remove(started);
                 mark = new RewindMark(session.Dir, session.LastSeq, QueuedInputSeqs.Values.OrderBy(s => s).ToList());
                 QueuedInputSeqs.Remove(starting);
             }
@@ -775,6 +782,7 @@ public static class ReplayRecorder
         if (action is GenericHookGameAction || !ActionQueueSet.IsGameActionPlayerDriven(action)) return;
         lock (_lock)
         {
+            QueuedInputSeqs.Remove(action);
             LiveSessionLocked()?.Append(ReplayFormat.EvActionResult, Context(), new Dictionary<string, object?>
             {
                 ["action_id"] = action.Id,
@@ -893,19 +901,19 @@ public static class ReplayRecorder
     /// <summary>
     /// A local player's decision action: capture state + legal options
     /// (before the action executes; ActionEnqueued fires before execution)
-    /// and log the event with its decision record. False when the action is
+    /// and log the event with its decision record. Its seq, or null when the action is
     /// not a local decision; the caller logs it plainly.
     /// </summary>
-    private static bool TryEmitActionDecisionLocked(ReplaySession session, GameAction action, INetAction? net, Dictionary<string, object?> data)
+    private static long? TryEmitActionDecisionLocked(ReplaySession session, GameAction action, INetAction? net, Dictionary<string, object?> data)
     {
-        if (net == null || !data.TryGetValue("sem", out var semObj) || semObj is not Dictionary<string, object?> sem) return false;
-        if (!sem.TryGetValue("kind", out var k) || k is not string kind || !TrainableActionKinds.Contains(kind)) return false;
-        if (LocalContext.NetId.HasValue && action.OwnerId != LocalContext.NetId.Value) return false;
+        if (net == null || !data.TryGetValue("sem", out var semObj) || semObj is not Dictionary<string, object?> sem) return null;
+        if (!sem.TryGetValue("kind", out var k) || k is not string kind || !TrainableActionKinds.Contains(kind)) return null;
+        if (LocalContext.NetId.HasValue && action.OwnerId != LocalContext.NetId.Value) return null;
 
         var rm = RunManager.Instance;
         var state = rm.State;
         var player = state?.Players.FirstOrDefault(p => p.NetId == action.OwnerId);
-        if (state == null || player == null) return false;
+        if (state == null || player == null) return null;
 
         List<DecisionCapture.Option> options = new();
         LegalOption? chosen = null;
@@ -948,15 +956,14 @@ public static class ReplayRecorder
                     break;
             }
         });
-        if (chosen == null) return false;
+        if (chosen == null) return null;
 
         int? chosenIndex = DecisionFormat.FindChosenIndex(options.Select(o => o.Identity).ToList(), chosen);
         var notes = new List<string>();
         if (chosenIndex == null) notes.Add("chosen_not_in_enumerated_options");
-        EmitWithDecisionRecordLocked(session, ReplayFormat.EvAction, data, kind, player,
+        return EmitWithDecisionRecordLocked(session, ReplayFormat.EvAction, data, kind, player,
             chosen: sem, options: options, chosenIndex: chosenIndex, chosenIndexes: null,
             optionsComplete: chosenIndex != null, selection: null, notes: notes);
-        return true;
     }
 
     /// <summary>Opening the treasure chest: a one-option decision, recorded for its state.</summary>
@@ -973,7 +980,7 @@ public static class ReplayRecorder
     /// append the event carrying <c>dseq</c>, and queue the record (linked
     /// back by <c>event_seq</c>) for encoding and writing off the game thread.
     /// </summary>
-    private static void EmitWithDecisionRecordLocked(
+    private static long EmitWithDecisionRecordLocked(
         ReplaySession session,
         string eventType,
         Dictionary<string, object?> eventData,
@@ -1055,6 +1062,7 @@ public static class ReplayRecorder
                 Notes = notes,
             });
         });
+        return eventSeq;
     }
 
     // -------- Selection-screen snapshots (NOverlayStack.Changed / NPlayerHand.ModeChanged) --------

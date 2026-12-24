@@ -152,7 +152,7 @@ Event types:
 | `run_started` | `continued` (true when the game resumed from a save), `net_type`, plus the build stamp. The game fires RunStarted again on every Continue. |
 | `core_reloaded` | build stamp. A Core hot reload happened mid-run. Nothing in the game was replayed. |
 | `save_point` | `key`, `snapshot` (relative path), `reused`, `num_reloads`, `floor`, `act`, `pre_finished_room`, `is_multiplayer`, `bytes` |
-| `rewind` | `reason` (`undo` or `restart_turn`), `to_seq`, `drop_seqs`. An undo during a fight: takes back every event after `to_seq`, plus the inputs in `drop_seqs`, which were queued before it but had not taken effect |
+| `rewind` | `reason` (`undo` or `restart_turn`), `to_seq`, `drop_seqs`. An undo during a fight: takes back every event after `to_seq`, plus the inputs in `drop_seqs`, which were queued before it but had not taken effect. Recordings from 2026-12-23 also list inputs that had; readers keep those (an input whose `action_result` is in the log by `to_seq`, and anything that is not an `action`) |
 | `load` | `key`, `reason` (`continue`, `room_restart` or `death_undo`), `num_reloads_before`, `floor`, `act`, `pre_finished_room`, `set_up` |
 | `action` | `action_id`, `player`, `class`, `action_type`, `player_driven`, `executing_action_id`, `net_type_id`, `net`, `sem` |
 | `hook_action` | `action_id`, `player`, `hook_id`, `action_type`, `net`. Automatic hook actions; needed only for game-native `Replay`-mode playback. |

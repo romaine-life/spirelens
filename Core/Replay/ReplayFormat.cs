@@ -93,6 +93,7 @@ public static class ReplayFormat
             string? snapshot = null;
             long? dseq = null;
             ReplayRewind? rewind = null;
+            long? actionId = null;
             if (root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
             {
                 if (data.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String)
@@ -101,6 +102,8 @@ public static class ReplayFormat
                     snapshot = s.GetString();
                 if (data.TryGetProperty("dseq", out var d) && d.TryGetInt64(out var dv))
                     dseq = dv;
+                if (data.TryGetProperty("action_id", out var a) && a.ValueKind == JsonValueKind.Number && a.TryGetInt64(out var av))
+                    actionId = av;
                 if (data.TryGetProperty("to_seq", out var to) && to.TryGetInt64(out var toSeq))
                 {
                     var drop = new List<long>();
@@ -112,7 +115,7 @@ public static class ReplayFormat
                     rewind = new ReplayRewind(toSeq, drop);
                 }
             }
-            entry = new ReplayLogEntry(seq, typeEl.GetString()!, key, snapshot, dseq, rewind);
+            entry = new ReplayLogEntry(seq, typeEl.GetString()!, key, snapshot, dseq, rewind, actionId);
             return true;
         }
         catch (JsonException)
@@ -176,7 +179,9 @@ public static class ReplayFormat
     /// A <c>rewind</c> is an undo during a fight, with no save involved. It
     /// takes back everything after <c>to_seq</c>, plus the events in
     /// <c>drop_seqs</c>: inputs logged before that point, when the player
-    /// queued them, that had not taken effect by then.
+    /// queued them, that had not taken effect by then. The first recordings
+    /// with undo also listed inputs that had: a listed event that is not an
+    /// input, or whose result is in the log by <c>to_seq</c>, stays.
     /// </summary>
     public static ReplayTimeline BuildCanonicalTimeline(IEnumerable<ReplayLogEntry> log)
     {
@@ -184,7 +189,13 @@ public static class ReplayFormat
         var branches = new List<ReplayBranch>();
         var unanchoredLoads = new List<long>();
 
-        foreach (var entry in log.OrderBy(e => e.Seq))
+        var ordered = log.OrderBy(e => e.Seq).ToList();
+        bool StillWaiting(ReplayLogEntry input, long toSeq) =>
+            input.Type == EvAction
+            && !(input.ActionId is { } id && ordered.Any(e =>
+                e.Type == EvActionResult && e.ActionId == id && e.Seq > input.Seq && e.Seq <= toSeq));
+
+        foreach (var entry in ordered)
         {
             if (entry.Type == EvLoad)
             {
@@ -226,7 +237,7 @@ public static class ReplayFormat
 
             if (entry.Type == EvRewind && entry.Rewind is { } rewind)
             {
-                var undone = path.Where(e => e.Seq > rewind.ToSeq || rewind.DropSeqs.Contains(e.Seq)).ToList();
+                var undone = path.Where(e => e.Seq > rewind.ToSeq || rewind.DropSeqs.Contains(e.Seq) && StillWaiting(e, rewind.ToSeq)).ToList();
                 if (undone.Count > 0)
                 {
                     branches.Add(new ReplayBranch(rewind.ToSeq, entry.Seq, undone.Select(e => e.Seq).ToList()));
@@ -246,9 +257,10 @@ public readonly record struct RngPosition(string Name, int Counter, ulong State0
 
 /// <summary>
 /// The envelope fields of one events.jsonl line the timeline cut needs.
-/// <see cref="DecisionSeq"/> is the linked decision record (<c>data.dseq</c>), if any.
+/// <see cref="DecisionSeq"/> is the linked decision record (<c>data.dseq</c>), if any;
+/// <see cref="ActionId"/> ties an input to its result (<c>data.action_id</c>).
 /// </summary>
-public readonly record struct ReplayLogEntry(long Seq, string Type, string? Key, string? Snapshot, long? DecisionSeq = null, ReplayRewind? Rewind = null);
+public readonly record struct ReplayLogEntry(long Seq, string Type, string? Key, string? Snapshot, long? DecisionSeq = null, ReplayRewind? Rewind = null, long? ActionId = null);
 
 /// <summary>What a <c>rewind</c> event takes back: everything after <see cref="ToSeq"/>, and <see cref="DropSeqs"/>.</summary>
 public sealed record ReplayRewind(long ToSeq, IReadOnlyList<long> DropSeqs);

@@ -38,6 +38,30 @@ public class RunRecordingFormatTests
         Assert.Equal([3L, 5L, 6L], Assert.Single(timeline.Branches).AbandonedSeqs);
     }
 
+    /// <summary>The first recordings with undo listed inputs that had long since happened.</summary>
+    [Fact]
+    public void Timeline_RewindLeavesListedInputsThatHadHappened()
+    {
+        static ReplayLogEntry Line(string json)
+        {
+            Assert.True(ReplayFormat.TryParseEnvelope(json, out var entry));
+            return entry;
+        }
+
+        var timeline = ReplayFormat.BuildCanonicalTimeline(
+        [
+            E(1, ReplayFormat.EvSavePoint, "K1"),
+            Line("""{"seq":2,"type":"action","data":{"action_id":7}}"""),
+            Line("""{"seq":3,"type":"action_result","data":{"action_id":7}}"""),
+            E(4, ReplayFormat.EvChecksum),
+            Line("""{"seq":5,"type":"action","data":{"action_id":8}}"""),
+            Line("""{"seq":6,"type":"action_result","data":{"action_id":8}}"""),
+            Line("""{"seq":7,"type":"rewind","data":{"to_seq":5,"drop_seqs":[2,4,5]}}"""),
+        ]);
+        Assert.Equal([1L, 2L, 3L, 4L, 7L], timeline.Canonical.Select(e => e.Seq));
+        Assert.Equal([5L, 6L], Assert.Single(timeline.Branches).AbandonedSeqs);
+    }
+
     [Fact]
     public void FormatLine_WritesEnvelopeContextAndData_AndParsesBack()
     {

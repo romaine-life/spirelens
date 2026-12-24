@@ -22,8 +22,8 @@ pub const EV_COMBAT_REPLAY_FILE: &str = "combat_replay_file";
 pub const EV_RUN_END: &str = "run_end";
 #[cfg(test)]
 const EV_RUN_STARTED: &str = "run_started";
-#[cfg(test)]
 const EV_ACTION: &str = "action";
+const EV_ACTION_RESULT: &str = "action_result";
 #[cfg(test)]
 const EV_CHOICE: &str = "choice";
 
@@ -41,6 +41,8 @@ pub struct LogEntry {
     pub dseq: Option<i64>,
     /// data.to_seq and data.drop_seqs of a rewind.
     pub rewind: Option<(i64, Vec<i64>)>,
+    /// data.action_id, which ties an input to its result.
+    pub action_id: Option<i64>,
     /// Envelope "t".
     pub t: String,
     /// Envelope "floor".
@@ -121,6 +123,7 @@ pub fn parse_envelope(line: &[u8]) -> Option<LogEntry> {
         entry.key = raw_string(data.get("key"));
         entry.snapshot = raw_string(data.get("snapshot"));
         entry.dseq = raw_int64(data.get("dseq"), trimmed);
+        entry.action_id = raw_int64(data.get("action_id"), trimmed);
         if let Some(to_seq) = raw_int64(data.get("to_seq"), trimmed) {
             let drop = match data.get("drop_seqs").map(|v| &v.kind) {
                 Some(Kind::Arr(items)) => items
@@ -212,13 +215,15 @@ impl Timeline {
 ///
 /// A rewind is an undo during a fight, with no save involved: it cuts everything after its
 /// to_seq, plus the inputs in drop_seqs, queued before that point but not in effect by then.
+/// The first recordings with undo also listed inputs that were in effect: a listed event that
+/// is not an input, or whose result is in the log by to_seq, stays.
 pub fn build_canonical_timeline(log: &[LogEntry]) -> Timeline {
     let mut ordered: Vec<&LogEntry> = log.iter().collect();
     ordered.sort_by_key(|e| e.seq);
     let mut path: Vec<&LogEntry> = Vec::with_capacity(ordered.len());
     let mut branches = Vec::new();
     let mut unanchored = Vec::new();
-    for entry in ordered {
+    for &entry in &ordered {
         if entry.typ == EV_LOAD {
             let mut anchor: Option<usize> = None;
             if let Some(key) = &entry.key {
@@ -259,7 +264,9 @@ pub fn build_canonical_timeline(log: &[LogEntry]) -> Timeline {
         {
             let (undone, kept): (Vec<&LogEntry>, Vec<&LogEntry>) = path
                 .iter()
-                .partition(|e| e.seq > *to_seq || drop.contains(&e.seq));
+                .partition(|e| {
+                    e.seq > *to_seq || drop.contains(&e.seq) && still_waiting(&ordered, e, *to_seq)
+                });
             if !undone.is_empty() {
                 branches.push(Branch {
                     anchor_seq: Some(*to_seq),
@@ -315,6 +322,19 @@ pub fn parse_segment_anchor(file_name: &str) -> i64 {
         return -1;
     }
     file_name[1..end].parse::<i64>().unwrap_or(-1)
+}
+
+/// Whether a listed input had yet to take effect at to_seq.
+fn still_waiting(log: &[&LogEntry], input: &LogEntry, to_seq: i64) -> bool {
+    let happened = |id: i64| {
+        log.iter().any(|e| {
+            e.typ == EV_ACTION_RESULT
+                && e.action_id == Some(id)
+                && e.seq > input.seq
+                && e.seq <= to_seq
+        })
+    };
+    input.typ == EV_ACTION && !input.action_id.is_some_and(happened)
 }
 
 #[cfg(test)]
@@ -515,6 +535,24 @@ mod tests {
         let tl = build_canonical_timeline(&log);
         assert_eq!(seqs(&tl), [1, 2, 4, 7, 8]);
         assert_eq!(tl.branches[0].abandoned_seqs, [3, 5, 6]);
+    }
+
+    // The first recordings with undo listed inputs that had long since happened.
+    #[test]
+    fn timeline_rewind_leaves_listed_inputs_that_had_happened() {
+        let line = |s: &str| parse_envelope(s.as_bytes()).expect("envelope");
+        let log = [
+            e(1, EV_SAVE_POINT, Some("K1")),
+            line(r#"{"seq":2,"type":"action","data":{"action_id":7}}"#),
+            line(r#"{"seq":3,"type":"action_result","data":{"action_id":7}}"#),
+            e(4, "checksum", None),
+            line(r#"{"seq":5,"type":"action","data":{"action_id":8}}"#),
+            line(r#"{"seq":6,"type":"action_result","data":{"action_id":8}}"#),
+            line(r#"{"seq":7,"type":"rewind","data":{"to_seq":5,"drop_seqs":[2,4,5]}}"#),
+        ];
+        let tl = build_canonical_timeline(&log);
+        assert_eq!(seqs(&tl), [1, 2, 3, 4, 7]);
+        assert_eq!(tl.branches[0].abandoned_seqs, [5, 6]);
     }
 
     // The C# cut orders by seq first; a log read out of order must give the same answer.

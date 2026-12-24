@@ -77,6 +77,12 @@ public static class CombatUndo
     private static bool _hooked;
     private static bool _failed;
 
+    // What this game version lacks that undo needs. Undo stays off when set.
+    private static string? _missing;
+
+    // How long each save of the current fight took, in ms.
+    private static readonly List<double> SaveTimes = new();
+
     private static readonly ObjectGraphSnapshot.Taker Taker = new(new ObjectGraphSnapshot.Policy(
         IsOpaque,
         value => value is AbstractModel { IsMutable: false },
@@ -87,7 +93,16 @@ public static class CombatUndo
 
     public static void InitializeHooks()
     {
+        var missing = CombatView.MissingMembers().Concat(MissingNamespaces()).ToList();
+        if (missing.Count > 0)
+        {
+            _missing = string.Join(", ", missing);
+            CoreMain.Logger.Error("CombatUndo: undo is OFF. This game version no longer has: " + _missing
+                + ". Find what replaced each; see \"After every game update\" in docs/surviving-sts2-updates.md.");
+            return;
+        }
         RunManager.Instance.RunStarted += OnRunStarted;
+        CombatManager.Instance.CombatSetUp += OnCombatSetUp;
         CombatManager.Instance.CombatEnded += OnCombatEnded;
         _hooked = true;
         Attach();
@@ -98,6 +113,7 @@ public static class CombatUndo
         if (_hooked)
         {
             RunManager.Instance.RunStarted -= OnRunStarted;
+            CombatManager.Instance.CombatSetUp -= OnCombatSetUp;
             CombatManager.Instance.CombatEnded -= OnCombatEnded;
             _hooked = false;
         }
@@ -112,6 +128,34 @@ public static class CombatUndo
     }
 
     private static void OnCombatEnded(CombatRoom _) => Forget();
+
+    /// <summary>
+    /// Save the fight once while it is still loading, and throw the result
+    /// away. The first save compiles the code and works out each type's
+    /// fields, which would otherwise hold up the player's first card.
+    /// </summary>
+    private static void OnCombatSetUp(CombatState _)
+    {
+        try
+        {
+            if (ReplayPlaybackGuard.SuppressTracking || !RunManager.Instance.IsSingleplayerOrFakeMultiplayer) return;
+            if (CombatManager.Instance._turnState is not { } combat || RunManager.Instance.State is not { } run) return;
+            var timer = Stopwatch.StartNew();
+            TakeSnapshot(run, combat);
+            Fingerprint(run);
+            CoreMain.Logger.Info($"CombatUndo: warmed up in {timer.Elapsed.TotalMilliseconds:F1}ms");
+        }
+        catch (Exception e)
+        {
+            // Only costs the head start; the real saves report their own failures.
+            CoreMain.Logger.Warn($"CombatUndo: warm-up failed: {e}");
+        }
+    }
+
+    private static ObjectGraphSnapshot TakeSnapshot(RunState run, CombatTurnState combat)
+    {
+        lock (RunTracker.SnapshotLock) return Taker.Take(Roots(run, combat), RunTracker.SnapshotStatics);
+    }
 
     // The game makes a new executor for every run.
     private static void Attach()
@@ -129,9 +173,19 @@ public static class CombatUndo
 
     private static void Forget()
     {
+        LogSaveTimes();
         Steps.Clear();
         _combat = null;
         _failed = false;
+    }
+
+    private static void LogSaveTimes()
+    {
+        if (SaveTimes.Count == 0) return;
+        var sorted = SaveTimes.Order().ToList();
+        CoreMain.Logger.Info($"CombatUndo: {sorted.Count} saves this fight, typical {sorted[sorted.Count / 2]:F1}ms, "
+            + $"worst {sorted[^1]:F1}ms, first {SaveTimes[0]:F1}ms");
+        SaveTimes.Clear();
     }
 
     // -------- Remembering --------
@@ -156,17 +210,14 @@ public static class CombatUndo
             var timer = Stopwatch.StartNew();
             // Before the snapshot, which must not count this action as resolved.
             var mark = ReplayRecorder.MarkForRewind(action);
-            ObjectGraphSnapshot state;
-            lock (RunTracker.SnapshotLock)
-                state = Taker.Take(Roots(run, combat), RunTracker.SnapshotStatics);
+            var state = TakeSnapshot(run, combat);
             Steps.Add(new Step(
                 action, Describe(action, player), player.PlayerCombatState!.TurnNumber, state,
                 CombatView.Capture(combat.State), Fingerprint(run), UnresolvedInputs(), mark));
             Trim();
 
-            string cost = $"CombatUndo: remembered {state.ObjectCount} objects in {timer.ElapsedMilliseconds}ms";
-            if (Steps.Count == 1) CoreMain.Logger.Info(cost);
-            else CoreMain.LogDebug(cost);
+            SaveTimes.Add(timer.Elapsed.TotalMilliseconds);
+            CoreMain.LogDebug($"CombatUndo: remembered {state.ObjectCount} objects in {SaveTimes[^1]:F1}ms");
         }
         catch (Exception e)
         {
@@ -232,6 +283,16 @@ public static class CombatUndo
         "MegaCrit.Sts2.Core.Multiplayer.Transport",
     ];
 
+    /// <summary>A renamed namespace would quietly pull the game's services into the snapshot.</summary>
+    private static IEnumerable<string> MissingNamespaces()
+    {
+        var present = typeof(CombatManager).Assembly.GetTypes().Select(t => t.Namespace ?? "").ToHashSet();
+        return OpaqueNamespaces
+            .Where(ns => ns.StartsWith("MegaCrit.", StringComparison.Ordinal))
+            .Where(ns => !present.Any(p => p == ns || p.StartsWith(ns + ".", StringComparison.Ordinal)))
+            .Select(ns => ns + ".*");
+    }
+
     // -------- Undoing --------
 
     public static CombatUndoAvailability Describe(CombatUndoKind kind)
@@ -240,6 +301,7 @@ public static class CombatUndo
         try
         {
             inCombat = CombatManager.Instance?.IsInProgress == true;
+            if (_missing != null) return Blocked(inCombat, "off: SpireLens needs an update for this game version");
             if (!inCombat) return Blocked(false, "not in combat");
             if (ReplayPlaybackGuard.SuppressTracking) return Blocked(true, "a replay is playing");
             if (!RunManager.Instance.IsSingleplayerOrFakeMultiplayer) return Blocked(true, "singleplayer only");

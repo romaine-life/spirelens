@@ -85,6 +85,25 @@
                 Condition="('$(Sts2DataDir)' == '' or !Exists('$(Sts2DataDir)')) and !Exists('$(Sts2LibDir)/sts2.dll')" />
     </Target>
 
+    <!-- A game update changes things no compile error shows. Stop until someone
+         has looked at what changed and listed the build as reviewed. Building
+         against the reference assemblies in lib/ is not affected. -->
+    <Target Name="CheckGameBuildReviewed" BeforeTargets="CoreCompile" Condition="'$(Sts2LibDir)' == '$(Sts2DataDir)' and Exists('$(Sts2Path)/release_info.json')">
+        <PropertyGroup>
+            <GameReleaseInfo>$([System.IO.File]::ReadAllText('$(Sts2Path)/release_info.json'))</GameReleaseInfo>
+            <GameBuild>$([System.Text.RegularExpressions.Regex]::Match($(GameReleaseInfo), '&quot;version&quot;:\s*&quot;([^&quot;]+)').Groups[1].Value) $([System.Text.RegularExpressions.Regex]::Match($(GameReleaseInfo), '&quot;commit&quot;:\s*&quot;([^&quot;]+)').Groups[1].Value)</GameBuild>
+        </PropertyGroup>
+        <ReadLinesFromFile File="$(MSBuildThisFileDirectory)../Config/reviewed-game-builds.txt">
+            <Output TaskParameter="Lines" ItemName="ReviewedGameBuild" />
+        </ReadLinesFromFile>
+        <PropertyGroup>
+            <GameBuildReviewed Condition="'%(ReviewedGameBuild.Identity)' == '$(GameBuild)'">true</GameBuildReviewed>
+        </PropertyGroup>
+        <Error Condition="'$(GameBuildReviewed)' != 'true'"
+               File="Config/reviewed-game-builds.txt"
+               Text="The installed game is '$(GameBuild)', which SpireLens has not been reviewed against. Work through 'After every game update' in docs/surviving-sts2-updates.md, then add that line to Config/reviewed-game-builds.txt. Do not add it without looking at what changed." />
+    </Target>
+
     <!-- Deploy the Core DLL alongside the Loader's DLL in the mods folder.
          The Loader reads it from there and copies to a temp path for loading.
          A solution build (the CI suites' checks, pull-request check) never deploys. -->

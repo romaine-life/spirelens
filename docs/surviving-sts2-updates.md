@@ -20,6 +20,8 @@ recur every cycle.
 | Run passes, model JSON is correct, but **screenshots show a frozen/placeholder HUD** (e.g. `88/88` HP, `0/4` energy) | BaseLib too old for the new game build | [Failure mode 2](#failure-mode-2-baselib-version-desync-frozen-hud) |
 | HUD stale only on **debug-loaded** combat saves, BaseLib is current | `CombatStateChanged` not raised on debug load | [Failure mode 3](#failure-mode-3-hud-desync-on-debug-loaded-saves) |
 | Build is clean but a stat stops recording; `godot.log` shows `TargetMethod() returned an unexpected result: null` | a runtime-bound patch's target was renamed | [Failure mode 4](#failure-mode-4-runtime-bound-patch-drift) |
+| Core build fails: *"which SpireLens has not been reviewed against"* | the game updated since the last review | [the checklist](#after-every-game-update--checklist) |
+| Undo and Restart turn say *"needs an update for this game version"* | something undo finds by name is gone; `godot.log` names it (`CombatUndo: undo is OFF`) | [the checklist](#after-every-game-update--checklist) |
 | "Error loading mod" badge in the corner | old-form manifest `dependencies`, not a crash | [Failure mode 4](#failure-mode-4-runtime-bound-patch-drift) |
 
 **Golden rule:** after a game update, **look at the screenshots, not just the
@@ -181,15 +183,25 @@ lines are caught by its `TryPatchAll` and don't raise the badge.
 
 ## After every game update — checklist
 
+Building Core against an installed game that `Config/reviewed-game-builds.txt`
+does not list is an error, on purpose: most of what an update breaks compiles
+fine. Work through this list, then add the build's line to that file.
+
 1. **Rebuild the bridge** against the new `sts2.dll`; fix any build drift
    ([mode 1](#failure-mode-1-bridge--core-build-drift)). Same for the core mod if
    it fails to build.
 2. **Check every runtime-bound patch target** in the new `sts2.dll`
    ([mode 4](#failure-mode-4-runtime-bound-patch-drift)); a clean build doesn't
    cover them.
-3. **Run the verify leg and inspect the before/after screenshots**, not just the
+3. **Check undo against what changed.** `Core/CombatUndo.cs` saves whatever
+   fields the game's objects have, but not state kept in a new static field or
+   manager: add that to `Roots`. `Core/CombatView.cs` redraws the combat screen
+   piece by piece: a new kind of thing on that screen needs its own piece.
+   Members it finds by name are listed at its top, and undo turns itself off
+   when one is missing.
+4. **Run the verify leg and inspect the before/after screenshots**, not just the
    model JSON — modes 2 and 3 only show in pixels.
-4. **If the HUD is frozen**, update BaseLib to the current compat release
+5. **If the HUD is frozen**, update BaseLib to the current compat release
    ([mode 2](#failure-mode-2-baselib-version-desync-frozen-hud)).
-5. **Update any pinned version references** (e.g. an expected `sts2.dll` product
+6. **Update any pinned version references** (e.g. an expected `sts2.dll` product
    version, if pinned anywhere) so they don't false-alarm.

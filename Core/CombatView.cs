@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Animation;
@@ -15,6 +16,7 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.HoverTips;
 using MegaCrit.Sts2.Core.Nodes.Orbs;
 using MegaCrit.Sts2.Core.Nodes.Potions;
+using MegaCrit.Sts2.Core.Nodes.Relics;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 
 namespace SpireLens.Core;
@@ -59,6 +61,38 @@ internal static class CombatView
         }
         return look;
     }
+
+    // -------- Game members found by name --------
+
+    // The compiler checks every other game member used here. These it cannot:
+    // the reference assembly in lib/ is older than they are. MissingMembers
+    // reports any the running game lacks, and undo stays off then.
+    private static readonly FieldInfo? FoolCombatUi = AccessTools.DeclaredField(typeof(NCombatUi), "_foolCombatUi");
+    private static readonly FieldInfo? FoolPlayer = Field(FoolCombatUi?.FieldType, "_player");
+    private static readonly MethodInfo? UpdateFoolArrows = Method(FoolCombatUi?.FieldType, "UpdateArrows");
+    private static readonly FieldInfo? CombatStateChanged = Field(typeof(CombatStateTracker), "CombatStateChanged");
+    private static readonly MethodInfo? UpdateInteractability = Method(typeof(NCreature), "UpdateInteractability", typeof(bool));
+    private static readonly MethodInfo? UpdateRelicNavigation = Method(typeof(NRelicInventory), "UpdateNavigationAfterOneFrame");
+    private static readonly MethodInfo? GetNextState = Method(typeof(AnimState), "GetNextState");
+    private static readonly PropertyInfo? FormVfxHolder = AccessTools.DeclaredProperty(typeof(NCreatureVisuals), "FormVfxHolder");
+
+    internal static IEnumerable<string> MissingMembers()
+    {
+        if (FoolCombatUi == null) yield return "NCombatUi._foolCombatUi";
+        if (FoolPlayer == null) yield return "NFoolCombatUi._player";
+        if (UpdateFoolArrows == null) yield return "NFoolCombatUi.UpdateArrows()";
+        if (CombatStateChanged == null) yield return "CombatStateTracker.CombatStateChanged";
+        if (UpdateInteractability == null) yield return "NCreature.UpdateInteractability(bool)";
+        if (UpdateRelicNavigation == null) yield return "NRelicInventory.UpdateNavigationAfterOneFrame()";
+        if (GetNextState == null) yield return "AnimState.GetNextState()";
+        if (FormVfxHolder == null) yield return "NCreatureVisuals.FormVfxHolder";
+    }
+
+    private static FieldInfo? Field(Type? type, string name) =>
+        type == null ? null : AccessTools.DeclaredField(type, name);
+
+    private static MethodInfo? Method(Type? type, string name, params Type[] parameters) =>
+        type == null ? null : AccessTools.DeclaredMethod(type, name, parameters);
 
     // -------- Before the state changes --------
 
@@ -136,15 +170,15 @@ internal static class CombatView
             ui._starCounter._lerpingStarCount = stars;
             ui._starCounter.SetStarCountText(stars);
             ui._starCounter.RefreshVisibility();
-            if (Read(ui, "_foolCombatUi") is { } fool && Read(fool, "_player") != null) Call(fool, "UpdateArrows");
+            var fool = FoolCombatUi!.GetValue(ui)!;
+            if (FoolPlayer!.GetValue(fool) != null) UpdateFoolArrows!.Invoke(fool, null);
         });
         Part("top bar", () => ShowTopBar(player));
         // Energy, card text and costs, health bars and block all listen to this.
         Part("values", () =>
         {
             player.PlayerCombatState!.RecalculateCardValues();
-            var changed = AccessTools.Field(typeof(CombatStateTracker), "CombatStateChanged")
-                .GetValue(CombatManager.Instance.StateTracker) as Action<CombatState>;
+            var changed = CombatStateChanged!.GetValue(CombatManager.Instance.StateTracker) as Action<CombatState>;
             changed?.Invoke(state);
         });
         Part("end turn button", () => ui.EndTurnButton.OnTurnStarted(state));
@@ -193,7 +227,7 @@ internal static class CombatView
                 node._tempScale = known.TempScale;
                 node.DoScaleTween(Vector2.One * known.TempScale * known.DefaultScale);
             }
-            Call(node, "UpdateInteractability", true);
+            UpdateInteractability!.Invoke(node, [true]);
         }
     }
 
@@ -304,7 +338,7 @@ internal static class CombatView
             foreach (var node in relics._relicNodes.ToList()) FreeNode(node);
             relics._relicNodes.Clear();
             foreach (var relic in player.Relics) relics.Add(relic, startsShown: true);
-            Call(relics, "UpdateNavigationAfterOneFrame");
+            UpdateRelicNavigation!.Invoke(relics, null);
         }
         foreach (var node in relics._relicNodes)
         {
@@ -320,8 +354,7 @@ internal static class CombatView
     {
         for (int i = 0; i < 8 && state is { IsLooping: false }; i++)
         {
-            var next = (AccessTools.Method(typeof(AnimState), "GetNextState")?.Invoke(state, null) ?? state.NextState) as AnimState;
-            if (next == null) break;
+            if (GetNextState!.Invoke(state, null) is not AnimState next) break;
             state = next;
         }
         return state;
@@ -329,17 +362,7 @@ internal static class CombatView
 
     /// <summary>Effects hung on a creature, such as a form power's.</summary>
     private static IEnumerable<Node> Attachments(NCreature node) =>
-        Read(node.Visuals, "FormVfxHolder") is Control holder ? holder.GetChildren() : [];
-
-    // Members the reference game assembly (or an older game) does not have.
-    private static object? Read(object target, string member)
-    {
-        if (AccessTools.DeclaredProperty(target.GetType(), member) is { } property) return property.GetValue(target);
-        return AccessTools.DeclaredField(target.GetType(), member)?.GetValue(target);
-    }
-
-    private static void Call(object target, string method, params object[] arguments) =>
-        AccessTools.DeclaredMethod(target.GetType(), method)?.Invoke(target, arguments);
+        FormVfxHolder!.GetValue(node.Visuals) is Control holder ? holder.GetChildren() : [];
 
     private static void FreeNode(Node node)
     {

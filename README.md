@@ -72,7 +72,8 @@ modifier was pressed before Left Shift.
 
 The overlay mirrors the Mods page's settings (same stored values, so a change
 in either shows in the other) and adds in-run actions the page does not have:
-current-run potion history, restarting the current room, and the replay list.
+current-run potion history, undoing the last action or restarting the turn in a
+fight, restarting the current room, and the replay list.
 It ends with a quiet build-info footer.
 
 The modal blocks normal game input while open. It does not take Godot focus

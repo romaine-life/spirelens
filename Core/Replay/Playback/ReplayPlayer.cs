@@ -684,7 +684,7 @@ public static class ReplayPlayer
     /// Installs the local player's selector: on the run's CardSelectorStack on
     /// v0.113+, on CardSelectCmd's static local stack before.
     /// </summary>
-    private static IDisposable PushLocalSelector(ICardSelector selector)
+    internal static IDisposable PushLocalSelector(ICardSelector selector)
     {
         if (StaticPushSelector != null)
             return (IDisposable)StaticPushSelector.Invoke(null, new object[] { selector, true })!;

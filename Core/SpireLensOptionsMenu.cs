@@ -109,7 +109,7 @@ public static class SpireLensOptionsMenu
         _restartArmed = false;
         _refightArmed = false;
         _restartTurnArmed = false;
-        RefreshRewindRows();
+        RefreshUndoRows();
         RefreshRestartRoomRow();
         RefreshRefightRow();
         RefreshPotionHistoryRow();
@@ -140,7 +140,7 @@ public static class SpireLensOptionsMenu
         _restartArmed = false;
         _refightArmed = false;
         _restartTurnArmed = false;
-        RefreshRewindRows();
+        RefreshUndoRows();
         RefreshRestartRoomRow();
         RefreshRefightRow();
         CoreMain.Logger.Info($"SpireLens options menu closed ({source})");
@@ -351,7 +351,7 @@ public static class SpireLensOptionsMenu
         RefreshToggleRows();
         RefreshPotionHistoryRow();
         RefreshReplayRow();
-        RefreshRewindRows();
+        RefreshUndoRows();
         RefreshRestartRoomRow();
         RefreshRefightRow();
         RefreshBuildTimeZoneRow();
@@ -681,7 +681,7 @@ public static class SpireLensOptionsMenu
         if (_restartTurnArmed && _selectedIndex != _restartTurnIndex)
         {
             _restartTurnArmed = false;
-            RefreshRewindRows();
+            RefreshUndoRows();
         }
         if (_refightArmed && _selectedIndex != _refightIndex)
         {
@@ -743,57 +743,57 @@ public static class SpireLensOptionsMenu
     /// <summary>One press, no confirm: it gives up a single action, and it is meant to be repeated.</summary>
     private static void OnUndoActivated()
     {
-        if (!CombatRewinder.Describe(CombatRewindKind.Undo).CanRewind)
+        if (!CombatUndo.Describe(CombatUndoKind.LastAction).CanUndo)
         {
-            RefreshRewindRows();
+            RefreshUndoRows();
             return;
         }
 
         Close("undo button");
-        CombatRewinder.Request(CombatRewindKind.Undo, "options menu");
+        CombatUndo.Run(CombatUndoKind.LastAction, "options menu");
     }
 
     /// <summary>Two-step confirm, like the restart row: it gives up the whole turn.</summary>
     private static void OnRestartTurnActivated()
     {
-        if (!CombatRewinder.Describe(CombatRewindKind.Turn).CanRewind)
+        if (!CombatUndo.Describe(CombatUndoKind.Turn).CanUndo)
         {
             _restartTurnArmed = false;
-            RefreshRewindRows();
+            RefreshUndoRows();
             return;
         }
 
         if (!_restartTurnArmed)
         {
             _restartTurnArmed = true;
-            RefreshRewindRows();
+            RefreshUndoRows();
             return;
         }
 
         _restartTurnArmed = false;
         Close("restart turn button");
-        CombatRewinder.Request(CombatRewindKind.Turn, "options menu");
+        CombatUndo.Run(CombatUndoKind.Turn, "options menu");
     }
 
     /// <summary>Undo and restart turn are only shown during a fight.</summary>
-    private static void RefreshRewindRows()
+    private static void RefreshUndoRows()
     {
-        RefreshRewindRow(_undoButton, _undoIndex, CombatRewinder.Describe(CombatRewindKind.Undo), "Undo", armed: false);
-        var turn = CombatRewinder.Describe(CombatRewindKind.Turn);
-        if (!turn.CanRewind) _restartTurnArmed = false;
-        RefreshRewindRow(_restartTurnButton, _restartTurnIndex, turn,
-            turn.CanRewind ? $"Restart turn {turn.Turn}" : "Restart turn", _restartTurnArmed);
+        RefreshUndoRow(_undoButton, _undoIndex, CombatUndo.Describe(CombatUndoKind.LastAction), "Undo", armed: false);
+        var turn = CombatUndo.Describe(CombatUndoKind.Turn);
+        if (!turn.CanUndo) _restartTurnArmed = false;
+        RefreshUndoRow(_restartTurnButton, _restartTurnIndex, turn,
+            turn.CanUndo ? $"Restart turn {turn.Turn}" : "Restart turn", _restartTurnArmed);
     }
 
-    private static void RefreshRewindRow(
-        Button? button, int index, CombatRewindAvailability availability, string what, bool armed)
+    private static void RefreshUndoRow(
+        Button? button, int index, CombatUndoAvailability availability, string what, bool armed)
     {
         if (button == null || !GodotObject.IsInstanceValid(button)) return;
         if (IsSelectableRowIndex(index)) SelectableRows[index].Visible = availability.InCombat;
-        button.Text = !availability.CanRewind ? $"{what}  —  unavailable ({availability.BlockedReason})"
+        button.Text = !availability.CanUndo ? $"{what}  —  unavailable ({availability.BlockedReason})"
             : armed ? $"{what}  —  select again to confirm"
             : $"{what}  —  {availability.Note}";
-        button.Modulate = !availability.CanRewind ? UnavailableColor
+        button.Modulate = !availability.CanUndo ? UnavailableColor
             : armed ? new Color(1f, 0.68f, 0.4f)
             : new Color(1f, 1f, 1f);
     }

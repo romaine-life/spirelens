@@ -19,6 +19,25 @@ public class RunRecordingFormatTests
 {
     private static ReplayLogEntry E(long seq, string type, string? key = null) => new(seq, type, key, null);
 
+    /// <summary>
+    /// Input 3 was queued while 2 was still playing, so 2's choice (4) comes
+    /// after it. Undoing 3 must not take 2's choice with it.
+    /// </summary>
+    [Fact]
+    public void Timeline_RewindCutsTheUndoneInput_AndKeepsWhatHadAlreadyHappened()
+    {
+        Assert.True(ReplayFormat.TryParseEnvelope(
+            """{"seq":7,"type":"rewind","data":{"to_seq":4,"drop_seqs":[3]}}""", out var rewind));
+        var timeline = ReplayFormat.BuildCanonicalTimeline(
+        [
+            E(1, ReplayFormat.EvSavePoint, "K1"), E(2, ReplayFormat.EvAction), E(3, ReplayFormat.EvAction),
+            E(4, ReplayFormat.EvChoice), E(5, ReplayFormat.EvActionResult), E(6, ReplayFormat.EvChecksum),
+            rewind, E(8, ReplayFormat.EvAction),
+        ]);
+        Assert.Equal([1L, 2L, 4L, 7L, 8L], timeline.Canonical.Select(e => e.Seq));
+        Assert.Equal([3L, 5L, 6L], Assert.Single(timeline.Branches).AbandonedSeqs);
+    }
+
     [Fact]
     public void FormatLine_WritesEnvelopeContextAndData_AndParsesBack()
     {

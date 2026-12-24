@@ -53,6 +53,10 @@ internal static class EncounterTurnDamage
             Tuple.Create(runState.TotalFloor, new SortedDictionary<int, int[]>()));
     }
 
+    /// <summary>This run's recorded rounds, for <see cref="CombatUndo"/> to put back with the fight.</summary>
+    internal static object? SnapshotRoot(IRunState runState) =>
+        Encounters.TryGetValue(runState, out var encounter) ? encounter.Item2 : null;
+
     internal static void Record(IRunState? runState, int round, int dealt, int taken)
     {
         if (runState == null || (dealt <= 0 && taken <= 0)) return;

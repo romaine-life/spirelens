@@ -374,6 +374,9 @@ internal sealed class ReplaySession : IDisposable
         return end > 0 && int.TryParse(name.AsSpan(0, end), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1;
     }
 
+    /// <summary>Seq of the last event appended.</summary>
+    public long LastSeq => _seq;
+
     /// <summary>Append one event line and flush it. Returns the seq used.</summary>
     public long Append(string type, IReadOnlyDictionary<string, object?>? context, object? data)
     {

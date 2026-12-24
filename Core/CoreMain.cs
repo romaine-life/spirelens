@@ -136,6 +136,8 @@ public static class CoreMain
         // Run recording (docs/run-recording.md). Re-attaches to a run in
         // progress, so it also covers a mid-run hot reload.
         Replay.ReplayRecorder.InitializeHooks();
+        // Undo and restart turn. Remembers the fight from the next action on.
+        CombatUndo.InitializeHooks();
         // Background run-database import (docs/run-database.md): picks up
         // runs that ended while the tool was missing or the game crashed.
         Replay.RunDatabaseImporter.RequestOnCoreLoad();
@@ -263,6 +265,9 @@ public static class CoreMain
 
         try { Replay.RunDatabaseImporter.Shutdown(); }
         catch (Exception e) { Logger.Error($"Shutdown: run database import teardown failed: {e}"); }
+
+        try { CombatUndo.Shutdown(); }
+        catch (Exception e) { Logger.Error($"Shutdown: combat undo teardown failed: {e}"); }
 
         try { Replay.ReplayRecorder.TeardownHooks(); }
         catch (Exception e) { Logger.Error($"Shutdown: run recording teardown failed: {e}"); }

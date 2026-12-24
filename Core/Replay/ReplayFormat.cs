@@ -25,6 +25,9 @@ public static class ReplayFormat
     public const string EvCoreReloaded = "core_reloaded";
     public const string EvSavePoint = "save_point";
     public const string EvLoad = "load";
+
+    /// <summary>An undo during a fight: takes back the events it names (<see cref="ReplayLogEntry.Rewind"/>).</summary>
+    public const string EvRewind = "rewind";
     public const string EvAction = "action";
     public const string EvHookAction = "hook_action";
     public const string EvActionResumed = "action_resumed";
@@ -89,6 +92,7 @@ public static class ReplayFormat
             string? key = null;
             string? snapshot = null;
             long? dseq = null;
+            ReplayRewind? rewind = null;
             if (root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
             {
                 if (data.TryGetProperty("key", out var k) && k.ValueKind == JsonValueKind.String)
@@ -97,8 +101,18 @@ public static class ReplayFormat
                     snapshot = s.GetString();
                 if (data.TryGetProperty("dseq", out var d) && d.TryGetInt64(out var dv))
                     dseq = dv;
+                if (data.TryGetProperty("to_seq", out var to) && to.TryGetInt64(out var toSeq))
+                {
+                    var drop = new List<long>();
+                    if (data.TryGetProperty("drop_seqs", out var list) && list.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in list.EnumerateArray())
+                            if (item.ValueKind == JsonValueKind.Number && item.TryGetInt64(out var dropSeq)) drop.Add(dropSeq);
+                    }
+                    rewind = new ReplayRewind(toSeq, drop);
+                }
             }
-            entry = new ReplayLogEntry(seq, typeEl.GetString()!, key, snapshot, dseq);
+            entry = new ReplayLogEntry(seq, typeEl.GetString()!, key, snapshot, dseq, rewind);
             return true;
         }
         catch (JsonException)
@@ -158,6 +172,11 @@ public static class ReplayFormat
     /// abandoned branch) and the path continues from that save point. A load
     /// whose key never appeared (recording began mid-run, or a save written by
     /// an older build) starts a new unanchored root.
+    ///
+    /// A <c>rewind</c> is an undo during a fight, with no save involved. It
+    /// takes back everything after <c>to_seq</c>, plus the events in
+    /// <c>drop_seqs</c>: inputs logged before that point, when the player
+    /// queued them, that had not taken effect by then.
     /// </summary>
     public static ReplayTimeline BuildCanonicalTimeline(IEnumerable<ReplayLogEntry> log)
     {
@@ -205,6 +224,16 @@ public static class ReplayFormat
                 }
             }
 
+            if (entry.Type == EvRewind && entry.Rewind is { } rewind)
+            {
+                var undone = path.Where(e => e.Seq > rewind.ToSeq || rewind.DropSeqs.Contains(e.Seq)).ToList();
+                if (undone.Count > 0)
+                {
+                    branches.Add(new ReplayBranch(rewind.ToSeq, entry.Seq, undone.Select(e => e.Seq).ToList()));
+                    path.RemoveAll(undone.Contains);
+                }
+            }
+
             path.Add(entry);
         }
 
@@ -219,7 +248,10 @@ public readonly record struct RngPosition(string Name, int Counter, ulong State0
 /// The envelope fields of one events.jsonl line the timeline cut needs.
 /// <see cref="DecisionSeq"/> is the linked decision record (<c>data.dseq</c>), if any.
 /// </summary>
-public readonly record struct ReplayLogEntry(long Seq, string Type, string? Key, string? Snapshot, long? DecisionSeq = null);
+public readonly record struct ReplayLogEntry(long Seq, string Type, string? Key, string? Snapshot, long? DecisionSeq = null, ReplayRewind? Rewind = null);
+
+/// <summary>What a <c>rewind</c> event takes back: everything after <see cref="ToSeq"/>, and <see cref="DropSeqs"/>.</summary>
+public sealed record ReplayRewind(long ToSeq, IReadOnlyList<long> DropSeqs);
 
 /// <summary>
 /// A run of events cut by a load. <see cref="AnchorSeq"/> is the save point the
